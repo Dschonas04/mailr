@@ -1,0 +1,7 @@
+{{define "nav"}}{{if gleich .Nav "post"}}<button type="button" class="primaer neu" id="neu"><svg class="symbol"><use href="/statisch/symbole.svg#pen-line"/></svg>Neue Mail</button>
+<div id="ordner"></div>
+<a href="/einstellungen">{{symbol "settings"}}Einstellungen</a>{{else}}<a href="/">{{symbol "chevron-left"}}Zurück zur Post</a>
+<a href="#konten">{{symbol "server"}}Postfächer</a>
+<a href="#regeln">{{symbol "sliders-horizontal"}}Regeln</a>
+<a href="#zugaenge">{{symbol "key-round"}}KI-Zugang</a>
+<a href="/sso/konten">{{symbol "users"}}Anmeldung</a>{{end}}{{end}}

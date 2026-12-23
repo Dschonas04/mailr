@@ -1,0 +1,21 @@
+name: prüfen
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruefen-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruefen:
+    # Gemeinsame Prüfung aus dem Baukasten (v0.2.0)
+    uses: Dschonas04/baukasten/.github/workflows/go-app.yml@de45bcc7895b2f3a5ac54c038b8c6383ef5526f0
+    with:
+      name: mailr

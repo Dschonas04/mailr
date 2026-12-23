@@ -1,0 +1,18 @@
+services:
+  mailr:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "8460:8460"
+    volumes:
+      - daten:/daten
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+
+volumes:
+  daten:

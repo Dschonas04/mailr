@@ -1,0 +1,52 @@
+{{define "mainklasse"}} class="post"{{end}}
+{{define "inhalt"}}
+<section class="spalte" id="spalte" aria-label="Mails">
+  <form class="suchzeile" id="suchform" role="search">
+    <svg class="symbol"><use href="/statisch/symbole.svg#search"/></svg>
+    <input type="search" id="suche" placeholder="Suchen, z. B. von:anna rechnung am:2026-09" aria-label="Mails durchsuchen" autocomplete="off" spellcheck="false">
+    {{if .KI}}<button type="button" class="symbolknopf" id="ki-suche" title="Frage in Suche übersetzen (Strg+Enter)" aria-label="Frage in Suche übersetzen"><svg class="symbol"><use href="/statisch/symbole.svg#sparkles"/></svg></button>{{end}}
+  </form>
+  <div class="werkzeile" id="filterzeile">
+    <button type="button" class="chip" data-filter="ist:ungelesen">Ungelesen</button>
+    <button type="button" class="chip" data-filter="ist:markiert">Stern</button>
+    <button type="button" class="chip" data-filter="hat:anhang">Anhang</button>
+    <button type="button" class="chip" id="sortierung" title="Reihenfolge der Treffer umschalten" hidden>Datum</button>
+    <span class="muted klein" id="anzahl" role="status"></span>
+  </div>
+  <div class="werkzeile" id="auswahlzeile" hidden>
+    <strong id="auswahlzahl"></strong>
+    <button type="button" class="symbolknopf" data-aktion="archiv" title="Archivieren (E)" aria-label="Archivieren"><svg class="symbol"><use href="/statisch/symbole.svg#archive"/></svg></button>
+    <button type="button" class="symbolknopf" data-aktion="papierkorb" title="In den Papierkorb (Entf)" aria-label="In den Papierkorb"><svg class="symbol"><use href="/statisch/symbole.svg#trash-2"/></svg></button>
+    <button type="button" class="symbolknopf" data-aktion="gelesen" title="Als gelesen markieren" aria-label="Als gelesen markieren"><svg class="symbol"><use href="/statisch/symbole.svg#mail-open"/></svg></button>
+    <button type="button" class="symbolknopf" data-aktion="ungelesen" title="Als ungelesen markieren (U)" aria-label="Als ungelesen markieren"><svg class="symbol"><use href="/statisch/symbole.svg#mail"/></svg></button>
+    <button type="button" class="symbolknopf" data-aktion="wohin" title="Verschieben (V)" aria-label="Verschieben"><svg class="symbol"><use href="/statisch/symbole.svg#folder-input"/></svg></button>
+    {{if .KI}}<button type="button" class="symbolknopf" id="ki-sortieren" title="Ordner vorschlagen lassen" aria-label="Ordner vorschlagen lassen"><svg class="symbol"><use href="/statisch/symbole.svg#sparkles"/></svg></button>{{end}}
+    <button type="button" class="symbolknopf" id="auswahl-weg" title="Auswahl aufheben (Esc)" aria-label="Auswahl aufheben"><svg class="symbol"><use href="/statisch/symbole.svg#x"/></svg></button>
+  </div>
+  <div class="hinweiszeile" id="hinweise" hidden></div>
+  <div class="mailliste" id="liste" role="listbox" aria-label="Mails" aria-multiselectable="true" tabindex="0"></div>
+</section>
+<div class="spalten-kante" id="spaltenkante" title="Ziehen ändert die Breite"></div>
+<section class="lesen" id="lesen" aria-label="Gelesene Mail"></section>
+<div class="meldung" id="meldung" role="status" hidden></div>
+<dialog id="wahl"></dialog>
+<form class="schreiben" id="schreiben" hidden aria-label="Mail schreiben">
+  <div class="schreiben-kopf"><strong id="schreiben-titel">Neue Mail</strong>
+    <button type="button" class="symbolknopf" id="schreiben-zu" title="Schließen, der Entwurf bleibt" aria-label="Schließen"><svg class="symbol"><use href="/statisch/symbole.svg#x"/></svg></button></div>
+  <div class="schreiben-feld"><label for="s-konto">Von</label><select id="s-konto"></select></div>
+  <div class="schreiben-feld"><label for="s-an">An</label><input id="s-an" type="text" list="kontakte" autocomplete="off"><button type="button" class="klein" id="s-mehr">Cc/Bcc</button></div>
+  <div class="schreiben-feld" data-cc hidden><label for="s-cc">Cc</label><input id="s-cc" type="text" list="kontakte" autocomplete="off"></div>
+  <div class="schreiben-feld" data-cc hidden><label for="s-bcc">Bcc</label><input id="s-bcc" type="text" list="kontakte" autocomplete="off"></div>
+  <div class="schreiben-feld"><label for="s-betreff">Betreff</label><input id="s-betreff" type="text"></div>
+  <datalist id="kontakte"></datalist>
+  <textarea id="s-text" aria-label="Text"></textarea>
+  <div class="beilagen" id="s-beilagen"></div>
+  <div class="schreiben-fuss">
+    <button type="submit" class="primaer" id="s-senden" title="Strg+Enter">Senden</button>
+    <label class="knopf"><svg class="symbol"><use href="/statisch/symbole.svg#paperclip"/></svg>Datei<input type="file" id="s-datei" multiple hidden></label>
+    <span class="muted klein" id="s-stand"></span>
+    <button type="button" class="gefahr" id="s-weg">Verwerfen</button>
+  </div>
+</form>
+{{end}}
+{{define "skripte"}}<script src="/statisch/gemeinsam.js"></script><script src="/statisch/post.js"></script>{{end}}

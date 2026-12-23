@@ -1,0 +1,140 @@
+/* Nur was Mailr von den anderen Apps unterscheidet, der Rest steht in basis.css */
+svg.symbol:has(> use) { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.leistenmenue .neu .symbol { color: inherit; margin: 0; }
+.neu { margin: 4px 2px 10px; flex: none; }
+#ordner { flex: 1; min-height: 0; }
+.konto-titel { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--kopf-leise); padding: 12px 10px 4px; overflow: hidden; }
+.konto-titel span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.konto-titel .symbol { width: 13px; height: 13px; color: var(--schlecht); }
+.konto-stand { font-size: 11px; color: var(--kopf-leise); padding: 0 10px 4px; overflow-wrap: anywhere; }
+.konto-stand.schlecht { color: var(--schlecht); }
+.leistenmenue #ordner a { display: flex; align-items: center; padding: 4px 10px; }
+.leistenmenue #ordner a .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.leistenmenue #ordner a .zahl-neu { font-size: 12px; color: var(--kopf-leise); font-variant-numeric: tabular-nums; margin-left: 6px; }
+.leistenmenue #ordner a.neues { font-weight: 600; }
+.leistenmenue #ordner a.neues .zahl-neu { color: inherit; }
+.leistenmenue #ordner a.ziel { outline: 2px solid var(--akzent); outline-offset: -2px; }
+
+.inhalt:has(main.post) { overflow: hidden; }
+main.post { max-width: none; height: 100%; padding: 0; display: flex; position: relative; }
+.spalte { width: var(--spalte, 400px); min-width: 280px; max-width: 60%; flex: none; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--rand); }
+.spalten-kante { width: 5px; margin-left: -3px; margin-right: -2px; z-index: 4; cursor: col-resize; touch-action: none; }
+.spalten-kante:hover { background: var(--akzent); opacity: .3; }
+.suchzeile { display: flex; align-items: center; gap: 8px; margin: 10px 10px 6px; padding: 0 6px 0 10px; border: 1px solid var(--rand); border-radius: var(--radius2); background: var(--flaeche); }
+.suchzeile:focus-within { border-color: var(--akzent); }
+.suchzeile > .symbol { color: var(--muted); }
+.suchzeile input[type=search] { flex: 1; min-width: 0; border: none; background: none; padding: 5px 0; }
+.suchzeile.wartet { opacity: .6; }
+.werkzeile { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px 6px; overflow: hidden; }
+.werkzeile #anzahl { margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.werkzeile strong { margin-right: auto; font-size: 13px; font-weight: 600; }
+.werkzeile .symbolknopf { width: 28px; height: 26px; }
+.chip { min-height: 24px; padding: 0 9px; font-size: 12px; border-radius: 99px; border-color: var(--rand); background: transparent; }
+.chip.aktiv { background: var(--akzent); color: var(--akzent-text); border-color: var(--akzent); }
+.hinweiszeile { margin: 0 10px 6px; padding: 5px 9px; font-size: 12px; color: var(--muted); background: var(--flaeche2); border: 1px solid var(--rand); border-radius: var(--radius2); }
+
+.mailliste { flex: 1; overflow-y: auto; border-top: 1px solid var(--rand); outline: none; }
+.zeile-mail { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 0 6px; padding: 8px 12px 8px 8px; border-bottom: 1px solid var(--rand); cursor: default; content-visibility: auto; contain-intrinsic-size: auto 76px; }
+.zeile-mail:hover { background: var(--flaeche2); }
+.zeile-mail.offen { background: var(--hover); }
+.zeile-mail.gewaehlt { background: color-mix(in srgb, var(--akzent) 12%, var(--bg)); }
+.mailliste:focus-visible .zeile-mail.offen { box-shadow: inset 3px 0 var(--akzent); }
+.zeile-mail .wahlfeld { grid-row: 1 / 4; display: flex; justify-content: center; padding-top: 6px; }
+.zeile-mail .wahlfeld input { display: none; margin: 0; }
+.zeile-mail .punkt { width: 7px; height: 7px; border-radius: 50%; background: var(--akzent); visibility: hidden; }
+.zeile-mail.ungelesen .punkt { visibility: visible; }
+.zeile-mail:hover .wahlfeld input, .waehlt .wahlfeld input { display: block; }
+.zeile-mail:hover .punkt, .waehlt .punkt { display: none; }
+.zeile-mail .wer, .zeile-mail .was, .zeile-mail .stelle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zeile-mail.ungelesen .wer, .zeile-mail.ungelesen .was { font-weight: 600; }
+.zeile-mail .wann { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.zeile-mail .was { font-size: 13px; }
+.zeile-mail .stelle { grid-column: 2 / 4; font-size: 12px; color: var(--muted); }
+.zeile-mail .marken { display: flex; align-items: center; justify-content: flex-end; gap: 4px; color: var(--muted); }
+.zeile-mail .marken .symbol { width: 13px; height: 13px; }
+.sternknopf { border: none; background: none; min-height: 0; padding: 0; color: var(--rand2); }
+.sternknopf .symbol { vertical-align: 0; }
+.sternknopf.an { color: var(--warn); }
+.sternknopf.an svg.symbol { fill: currentColor; }
+mark { background: color-mix(in srgb, #e3b341 42%, transparent); color: inherit; border-radius: 2px; }
+
+.lesen { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--flaeche); }
+.lesen-leer { margin: auto; padding: 24px; text-align: center; color: var(--muted); max-width: 420px; }
+.lesen-leer kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--rand2); border-radius: 4px; padding: 0 5px; }
+.lesen-leer dl { display: grid; grid-template-columns: auto auto; gap: 4px 14px; justify-content: center; text-align: left; font-size: 13px; }
+.lesen-leer dt { text-align: right; } .lesen-leer dd { margin: 0; }
+.lesen-knoepfe { display: flex; align-items: center; gap: 4px; padding: 10px 14px; border-bottom: 1px solid var(--rand); flex-wrap: wrap; }
+.lesen-knoepfe .symbolknopf { width: 30px; height: 28px; }
+.lesen-knoepfe .luecke { flex: 1; }
+.lesen-kopf { padding: 14px 18px 10px; }
+.lesen-kopf h1 { font-size: 18px; margin-bottom: 8px; }
+.lesen-wer { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; }
+.lesen-wer .kuerzel { width: 32px; height: 32px; }
+.lesen-wer > div { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.lesen-wer time { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.beilagen { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 18px 10px; }
+.beilage { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; font-size: 13px; border: 1px solid var(--rand); border-radius: var(--radius2); color: var(--text); max-width: 100%; }
+.bilderleiste { display: flex; align-items: center; gap: 10px; margin: 0 18px 10px; padding: 5px 10px; font-size: 12px; color: var(--muted); border: 1px solid var(--rand); border-radius: var(--radius2); background: var(--flaeche2); }
+.bilderleiste button { margin-left: auto; }
+.lesen iframe { flex: 1; width: 100%; min-height: 200px; border: none; border-top: 1px solid var(--rand); background: #fff; }
+.lesen-text { flex: 1; overflow: auto; padding: 14px 18px 40px; border-top: 1px solid var(--rand); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.6; }
+.lesen-text .zitat { color: var(--muted); }
+.gespraech { border-top: 1px solid var(--rand); max-height: 190px; overflow-y: auto; flex: none; background: var(--flaeche2); }
+.gespraech button { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 10px; width: 100%; border: none; border-radius: 0; background: none; font-size: 13px; text-align: left; justify-content: stretch; padding: 5px 18px; }
+.gespraech button:hover { background: var(--hover); }
+.gespraech button.aktiv { font-weight: 600; }
+.gespraech span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.schreiben { position: fixed; right: 20px; bottom: 0; z-index: 35; width: min(600px, calc(100vw - 24px)); height: min(620px, calc(100vh - 40px)); display: flex; flex-direction: column; background: var(--flaeche); border: 1px solid var(--rand2); border-bottom: none; border-radius: 10px 10px 0 0; box-shadow: 0 8px 40px rgb(15 15 15 / .22); }
+.schreiben-kopf { display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; background: var(--kopf); border-radius: 10px 10px 0 0; border-bottom: 1px solid var(--rand); }
+.schreiben-feld { display: flex; align-items: center; gap: 8px; padding: 2px 12px; border-bottom: 1px solid var(--rand); }
+.schreiben-feld label { width: 50px; margin: 0; flex: none; }
+.schreiben-feld :is(input, select) { border: none !important; padding-left: 0; }
+.schreiben textarea:focus-visible, .schreiben-feld :is(input, select):focus-visible { outline: none; }
+.schreiben-feld:focus-within { background: var(--flaeche2); }
+.schreiben textarea { flex: 1; border: none; border-radius: 0; resize: none; padding: 12px; line-height: 1.55; }
+.schreiben .beilagen { padding: 6px 12px 0; }
+.schreiben .beilage button { border: none; background: none; min-height: 0; padding: 0; }
+.schreiben-fuss { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
+.schreiben-fuss label { margin: 0; color: var(--text); }
+.schreiben-fuss span { flex: 1; }
+.schreiben.zieht { outline: 2px dashed var(--akzent); outline-offset: -6px; }
+
+.meldung { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-radius: var(--radius); background: #2f2e2b; color: #fff; font-size: 13px; box-shadow: 0 6px 24px rgb(0 0 0 / .25); max-width: 90%; }
+.meldung button { border: none; background: none; color: #fff; min-height: 0; padding: 0; text-decoration: underline; }
+.meldung.schlecht { background: #8f2a1f; }
+dialog { width: min(460px, 92vw); max-height: 70vh; padding: 14px; border: 1px solid var(--rand2); border-radius: 10px; background: var(--flaeche); color: var(--text); box-shadow: 0 12px 48px rgb(0 0 0 / .25); }
+dialog::backdrop { background: rgb(0 0 0 / .25); }
+dialog h2 { margin-top: 0; }
+.wohinliste { max-height: 42vh; overflow-y: auto; margin-top: 8px; display: flex; flex-direction: column; }
+.wohinliste button { border: none; justify-content: flex-start; background: none; font-size: 14px; }
+.wohinliste button:hover, .wohinliste button.vorn { background: var(--hover); }
+.vorschlaege label { display: flex; gap: 8px; margin: 0; padding: 6px 0; color: var(--text); border-bottom: 1px solid var(--rand); }
+.vorschlaege label > span { flex: 1; min-width: 0; }
+.vorschlaege small { display: block; color: var(--muted); }
+.dialog-fuss { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+
+/* Einstellungen */
+section > .leiste h2 { margin: 0 auto 0 0; }
+.haken { display: inline-flex; align-items: center; gap: 6px; margin: 0 14px 0 0; color: var(--text); }
+.eintrag { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--rand); border-radius: var(--radius); background: var(--flaeche); margin-bottom: 8px; }
+.eintrag > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.eintrag small { display: block; color: var(--muted); }
+.eintrag small.schlecht { color: var(--schlecht); }
+details summary { cursor: pointer; margin-top: 12px; color: var(--muted); font-size: 13px; }
+#z-befehl { white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px; background: var(--flaeche2); border: 1px solid var(--rand); border-radius: var(--radius2); }
+
+.nur-schmal { display: none !important; }
+@media (max-width: 900px) {
+  .spalte { width: 100%; max-width: none; border: none; }
+  .spalten-kante, .lesen { display: none; }
+  .liest .spalte { display: none; }
+  .liest .lesen { display: flex; }
+  .nur-schmal { display: inline-flex !important; }
+}
+@media (max-width: 700px) {
+  .inhalt:has(main.post) { flex: 1; min-height: 0; }
+  .app:has(main.post) { height: 100dvh; overflow: hidden; }
+  .schreiben { inset: 0; width: 100%; height: 100%; border-radius: 0; }
+  .zeile-mail .wahlfeld input { display: none; }
+}

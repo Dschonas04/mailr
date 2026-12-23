@@ -1,0 +1,62 @@
+{{define "inhalt"}}
+<h1>Einstellungen</h1>
+<section id="konten">
+  <div class="leiste"><h2>Postfächer</h2><button type="button" id="konto-neu">Postfach hinzufügen</button></div>
+  <div id="kontenliste"></div>
+  <form class="karte" id="kontoform" hidden>
+    <h2 id="kontotitel">Postfach hinzufügen</h2>
+    <div class="feld-reihe">
+      <div><label for="k-adresse">E-Mail-Adresse</label><input id="k-adresse" name="adresse" type="email" required autocomplete="off"></div>
+      <div><label for="k-kennwort">Passwort</label><input id="k-kennwort" name="kennwort" type="password" autocomplete="new-password"></div>
+    </div>
+    <p class="hinweis" id="k-hinweis" hidden></p>
+    <div class="feld-reihe">
+      <div><label for="k-absender">Dein Name (sehen Empfänger)</label><input id="k-absender" name="absender" type="text"></div>
+      <div><label for="k-name">Bezeichnung in Mailr</label><input id="k-name" name="name" type="text"></div>
+    </div>
+    <label for="k-signatur">Signatur</label><textarea id="k-signatur" name="signatur" rows="3"></textarea>
+    <details id="k-server"><summary>Server</summary>
+      <div class="feld-reihe">
+        <div><label for="k-imap">IMAP-Server</label><input id="k-imap" name="imapHost" type="text"></div>
+        <div><label for="k-imapport">Port</label><input id="k-imapport" name="imapPort" type="number" min="1" max="65535"></div>
+        <div><label for="k-imaptls">Verschlüsselung</label><select id="k-imaptls" name="imapTls"><option value="tls">TLS</option><option value="starttls">STARTTLS</option><option value="ohne">keine</option></select></div>
+      </div>
+      <div class="feld-reihe">
+        <div><label for="k-smtp">SMTP-Server</label><input id="k-smtp" name="smtpHost" type="text"></div>
+        <div><label for="k-smtpport">Port</label><input id="k-smtpport" name="smtpPort" type="number" min="1" max="65535"></div>
+        <div><label for="k-smtptls">Verschlüsselung</label><select id="k-smtptls" name="smtpTls"><option value="tls">TLS</option><option value="starttls">STARTTLS</option><option value="ohne">keine</option></select></div>
+      </div>
+      <label for="k-nutzer">Benutzername</label><input id="k-nutzer" name="nutzer" type="text" autocomplete="off">
+    </details>
+    <p class="fehler" id="k-fehler" role="alert" hidden></p>
+    <p><button type="submit" class="primaer">Prüfen und speichern</button> <button type="button" id="k-abbruch">Abbrechen</button></p>
+  </form>
+</section>
+<section id="regeln">
+  <h2>Regeln</h2>
+  <p class="muted">Neue Mails im Eingang, auf die die Suche passt, werden einsortiert. Die Suche ist dieselbe wie oben in der Post, zum Beispiel <code>von:shop rechnung</code>.</p>
+  <div id="regelliste"></div>
+  <form class="karte" id="regelform">
+    <div class="feld-reihe">
+      <div><label for="r-suche">Suche</label><input id="r-suche" type="text" required></div>
+      <div><label for="r-ordner">In Ordner</label><select id="r-ordner"></select></div>
+      <div><label for="r-name">Name</label><input id="r-name" type="text"></div>
+    </div>
+    <p><label class="haken"><input type="checkbox" id="r-gelesen"> als gelesen markieren</label> <label class="haken"><input type="checkbox" id="r-stern"> Stern setzen</label></p>
+    <button type="submit">Regel anlegen</button>
+  </form>
+</section>
+<section id="zugaenge">
+  <h2>KI-Zugang (MCP)</h2>
+  <p class="muted">Damit kann ein Assistent wie Claude deine Mails durchsuchen und auf Wunsch sortieren. Senden und Löschen kann er nicht. Was er liest, geht an den Anbieter des Assistenten.</p>
+  <div id="zugangsliste"></div>
+  <form class="karte" id="zugangform">
+    <div class="feld-reihe"><div><label for="z-name">Name</label><input id="z-name" type="text" placeholder="Claude auf dem PC"></div></div>
+    <p><label class="haken"><input type="checkbox" id="z-sortieren"> darf auch sortieren (verschieben, markieren, Regeln und Entwürfe anlegen)</label></p>
+    <button type="submit">Schlüssel erstellen</button>
+    <div id="z-neu" hidden><p>Der Schlüssel wird nur jetzt angezeigt. In Claude Code einrichten:</p><pre class="code" id="z-befehl"></pre><button type="button" id="z-kopieren">Kopieren</button></div>
+  </form>
+  <p class="muted klein">Sprachmodell für die Suche in ganzen Sätzen: {{if .KI}}eingerichtet{{else}}nicht eingerichtet (MAILR_KI_ADRESSE, MAILR_KI_MODELL){{end}}. Mailr {{.Version}}</p>
+</section>
+{{end}}
+{{define "skripte"}}<script src="/statisch/gemeinsam.js"></script><script src="/statisch/einstellungen.js"></script>{{end}}
