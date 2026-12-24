@@ -378,6 +378,8 @@ func liesICS(s string) (Kalender, error) {
 			t.Notiz = icsText(k.wert)
 		case "SEQUENCE":
 			t.Folge, _ = strconv.Atoi(oben)
+		case "X-MAILR-GEHEIM": // zählt nur beim Einlesen einer Datei, siehe uebernimm
+			t.Geheim = oben == "1"
 		case "STATUS":
 			t.Abgesagt = oben == "CANCELLED"
 		case "RRULE":
@@ -661,6 +663,10 @@ func schreibICS(methode string, termine []Termin) string {
 				status = "CANCELLED"
 			}
 			s.zeile("STATUS:" + status)
+		}
+		if t.Geheim && methode == "PUBLISH" { // übersteht Herunterladen und Einlesen
+			s.zeile("CLASS:CONFIDENTIAL")
+			s.zeile("X-MAILR-GEHEIM:1")
 		}
 		s.person("ORGANIZER", t.Organisator, "")
 		for _, g := range t.Gaeste {

@@ -474,6 +474,27 @@ func TestGeheimerTermin(t *testing.T) {
 		t.Errorf("%+v", n)
 	}
 
+	// Eine offen geschickte Ausnahme der geheimen Reihe bleibt geheim
+	for _, x := range []struct{ rid, regel string }{{"", "RRULE:FREQ=DAILY;COUNT=3\r\n"}, {"RECURRENCE-ID:20270302T100000Z\r\n", ""}} {
+		z := liesNachricht([]byte(icsMail("Mira <mira@example.com>", "r"+x.rid, "REQUEST", einladung("REQUEST", "reihe", 0, "SUMMARY:Übernahme\r\n"+x.rid+x.regel+"DTSTART:20270302T100000Z"))))
+		if x.rid == "" {
+			z.PGP = &PGPStand{Verschluesselt: true}
+		}
+		if err := p.a.sp.uebernimm(ich, p.k.ID, z, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, x := range p.termine().Termine {
+		if !x.Geheim {
+			t.Errorf("nicht geheim: %+v", x)
+		}
+	}
+	// Herunterladen und wieder einlesen verliert es nicht
+	k, err := liesICS(schreibICS("PUBLISH", []Termin{l[0].Termin}))
+	if err != nil || !k.Termine[0].Geheim {
+		t.Errorf("nach dem Einlesen offen: %v", err)
+	}
+
 	// Abo und KI-Zugang sehen nur die Zeit
 	var a struct{ Weg string }
 	p.ruf("POST", "/api/kalenderabo", obj{}, &a)

@@ -258,6 +258,7 @@ func (s *Speicher) uebernimmTermin(besitzer, methode string, t Termin, eigen map
 				return nil
 			}
 			weg = reihe[0].weg && !vonHand
+			neu.Geheim = neu.Geheim || reihe[0].Geheim
 		}
 	} else if alt == nil {
 		// Liegt zu derselben Kennung schon etwas von jemand anderem da, ist nicht zu
@@ -287,15 +288,16 @@ func (s *Speicher) uebernimmTermin(besitzer, methode string, t Termin, eigen map
 			return nil
 		}
 		weg = weg || alt.weg && !vonHand && t.Folge == alt.Folge
-		neu.Antwort, neu.Geheim = alt.Antwort, t.Geheim || alt.Geheim
+		neu.Antwort, neu.Geheim = alt.Antwort, neu.Geheim || alt.Geheim
 		if neu.Beginn != alt.Beginn || neu.Ende != alt.Ende || neu.Regel != alt.Regel {
 			neu.Antwort = "" // zur neuen Zeit hat noch niemand zugesagt
 		}
 	}
 	if methode == "CANCEL" {
 		if alt != nil { // Absagen kommen oft ohne die Einzelheiten
+			geheim := neu.Geheim
 			neu = alt.Termin
-			neu.Folge, neu.Stempel, neu.Geheim = t.Folge, t.Stempel, t.Geheim || alt.Geheim
+			neu.Folge, neu.Stempel, neu.Geheim = t.Folge, t.Stempel, geheim
 		} else if t.Beginn == 0 {
 			return nil
 		}
@@ -323,6 +325,11 @@ func (s *Speicher) uebernimmTermin(besitzer, methode string, t Termin, eigen map
 	if alt != nil && t.RID == 0 && t.Folge > alt.Folge {
 		// Eine neue Fassung der Reihe ersetzt frühere Ausnahmen
 		if _, err := s.db.Exec("DELETE FROM termine WHERE besitzer=? AND uid=? AND rid<>0 AND inhalt->>'quelle'='mail' AND inhalt->>'folge'<?", besitzer, t.UID, t.Folge); err != nil {
+			return err
+		}
+	}
+	if neu.Geheim && t.RID == 0 { // die Ausnahmen einer geheimen Reihe sind es auch
+		if _, err := s.db.Exec("UPDATE termine SET inhalt=json_set(inhalt,'$.geheim',json('true')) WHERE besitzer=? AND uid=? AND rid<>0", besitzer, t.UID); err != nil {
 			return err
 		}
 	}
@@ -775,7 +782,7 @@ func (a *App) apiTermineEinlesen(w http.ResponseWriter, r *http.Request, b strin
 		if len(l) > 0 && !l[0].weg && l[0].Quelle != "import" {
 			continue
 		}
-		t.Quelle = "import"
+		t.Quelle, t.Geheim = "import", t.Geheim || len(l) > 0 && l[0].Geheim
 		if err := a.sp.speichereTermin(b, &t, false); err != nil {
 			fehler(w, err)
 			return
