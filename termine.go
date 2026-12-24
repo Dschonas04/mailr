@@ -235,26 +235,28 @@ func (s *Speicher) uebernimmTermin(besitzer, methode string, t Termin, eigen map
 			weg = reihe[0].weg && !vonHand
 		}
 	} else if alt == nil {
-		// Ausnahmen, die jemand anders vorab geschickt hat, gehören nicht dazu.
+		// Liegt zu derselben Kennung schon etwas von jemand anderem da, ist nicht zu
+		// entscheiden, wer recht hat. Löschen darf eine Mail nichts: die Reihe kommt
+		// dann nur von Hand in den Kalender.
 		andere, err := s.termineRoh(besitzer, "uid=? AND rid<>0", t.UID)
 		if err != nil {
 			return err
 		}
 		for _, x := range andere {
-			if x.Von != t.Von {
-				if _, err := s.db.Exec("DELETE FROM termine WHERE id=?", x.ID); err != nil {
-					return err
-				}
+			if x.Von != t.Von && !vonHand {
+				return nil
 			}
 		}
 	}
-	if alt == nil && t.Regel != "" && !vonHand {
-		var n int
-		if err := s.db.QueryRow(`SELECT COUNT(*) FROM termine WHERE besitzer=? AND inhalt->>'quelle'='mail' AND inhalt->>'regel'<>'' AND COALESCE(inhalt->>'antwort','')=''`, besitzer).Scan(&n); err != nil {
+	if t.Regel != "" && (alt == nil || alt.Regel == "") && !vonHand {
+		var alle, seine int
+		if err := s.db.QueryRow(`SELECT COUNT(*), COALESCE(SUM(inhalt->>'von'=?),0) FROM termine WHERE besitzer=? AND weg=0 AND inhalt->>'quelle'='mail'
+			AND inhalt->>'regel'<>'' AND COALESCE(inhalt->>'antwort','')=''`, t.Von, besitzer).Scan(&alle, &seine); err != nil {
 			return err
 		}
-		if n >= maxReihen {
-			return errors.New("zu viele unbeantwortete Reihen im Kalender, weitere nur von Hand")
+		if alle >= maxReihen || seine >= maxReihenJe {
+			log.Printf("Kalender: Reihe aus einer Mail nicht eingetragen, es sind schon %d unbeantwortet", alle)
+			return nil
 		}
 	}
 	if alt != nil {

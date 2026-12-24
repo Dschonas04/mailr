@@ -164,8 +164,6 @@ func TestAusnahmenVonFremden(t *testing.T) {
 		}
 		return strings.Join(s, " ")
 	}
-	// Vorab von Eva, dann die Reihe von Mira, dann noch einmal Eva
-	p.kommt(icsMail(eva, "Vorab", "REQUEST", einladung("REQUEST", "r", 0, ausnahme)))
 	p.kommt(icsMail(mira, "Reihe", "REQUEST", einladung("REQUEST", "r", 0, reihe)))
 	p.kommt(icsMail(eva, "Danach", "REQUEST", einladung("REQUEST", "r", 5, ausnahme)))
 	if s := titel(); s != "Reihe Reihe Reihe" {
@@ -174,6 +172,47 @@ func TestAusnahmenVonFremden(t *testing.T) {
 	p.kommt(icsMail(mira, "Verlegt", "REQUEST", einladung("REQUEST", "r", 1, ausnahme)))
 	if s := titel(); s != "Reihe Umgeleitet Reihe" {
 		t.Errorf("eigene Ausnahme: %s", s)
+	}
+
+	// Schickt jemand vorab eine Ausnahme, wird nichts gelöscht und nichts
+	// vermischt. Von Hand geht es.
+	p.kommt(icsMail(eva, "Vorab", "REQUEST", einladung("REQUEST", "v", 0, strings.ReplaceAll(ausnahme, "Umgeleitet", "Vorab"))))
+	p.kommt(icsMail(mira, "Zweite", "REQUEST", einladung("REQUEST", "v", 0, strings.ReplaceAll(reihe, "Reihe", "Zweite"))))
+	if s := titel(); strings.Count(s, "Vorab") != 1 || strings.Contains(s, "Zweite") {
+		t.Errorf("vorab: %s", s)
+	}
+	p.ruf("POST", "/api/mail/"+itoa(p.eine("betreff:zweite").ID)+"/termine", obj{}, nil)
+	if s := titel(); strings.Count(s, "Zweite") != 2 {
+		t.Errorf("von Hand: %s", s)
+	}
+
+	// Ein Absender kann den Kalender nicht fluten, auch nicht auf dem Umweg über
+	// erst einfache Termine. Andere kommen weiter durch.
+	flut := func(folge, regel string) string {
+		var s strings.Builder
+		s.WriteString("BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\n")
+		for i := range 60 {
+			s.WriteString("BEGIN:VEVENT\r\nUID:flut" + zahl64(int64(i)) + "\r\nSEQUENCE:" + folge + "\r\nDTSTAMP:20261224T100000Z\r\nORGANIZER:mailto:eva@example.net\r\nSUMMARY:Flut\r\nDTSTART:20270801T100000Z\r\n" + regel + "END:VEVENT\r\n")
+		}
+		return s.String() + "END:VCALENDAR\r\n"
+	}
+	reihen := func() (n int) {
+		l, _ := p.a.sp.termineRoh(ich, "weg=0")
+		for _, x := range l {
+			if x.Regel != "" && x.Von == "eva@example.net" {
+				n++
+			}
+		}
+		return
+	}
+	p.kommt(icsMail(eva, "Flut eins", "REQUEST", flut("0", "")))
+	p.kommt(icsMail(eva, "Flut zwei", "REQUEST", flut("1", "RRULE:FREQ=DAILY\r\n")))
+	if n := reihen(); n != maxReihenJe {
+		t.Errorf("%d Reihen von einem Absender", n)
+	}
+	p.kommt(icsMail("Tom <tom@example.com>", "Toms Reihe", "REQUEST", einladung("REQUEST", "tom", 0, strings.ReplaceAll(reihe, "Reihe", "Tom"))))
+	if s := titel(); strings.Count(s, "Tom") != 3 {
+		t.Error("nach der Flut kommt niemand mehr durch")
 	}
 
 	// Selbst angelegte Reihen ändert keine Mail

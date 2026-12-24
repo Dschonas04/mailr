@@ -5,10 +5,12 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -162,14 +164,15 @@ func TestPGPOberflaeche(t *testing.T) {
 	}
 	var roh []byte
 	_ = p.a.sp.db.QueryRow("SELECT geheim FROM pgp").Scan(&roh)
-	if _, err := openpgp.ReadKeyRing(bytes.NewReader(roh)); err == nil || len(roh) == 0 {
+	klar, err := p.a.sp.entsiegle(roh)
+	if err != nil || bytes.Contains(roh, []byte(klar)[:40]) || !strings.Contains(klar, "ada@example.org") || bytes.Contains(roh, []byte("ada@example.org")) {
 		t.Error("geheimer Schlüssel liegt offen in der Datenbank")
 	}
 
 	// Mira schickt eine unterschriebene Mail mit ihrem Schlüssel in der Kopfzeile
 	mira := testBund(t, "mira@example.com")
 	m, an, _ := Brief{An: "ada@example.org", Betreff: "Mein Schlüssel", Text: "Hallo"}.baue(Konto{Adresse: "mira@example.com", Absender: "Mira"}, nil)
-	m, err := schuetze(m, mira, "mira@example.com", an, false)
+	m, err = schuetze(m, mira, "mira@example.com", an, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -357,6 +360,16 @@ func TestPGPFalscheAbsender(t *testing.T) {
 	zwei := bytes.Replace(unt, []byte("<eva@example.net>\r\n"), []byte("<eva@example.net>, ada@example.org\r\n"), 1)
 	if _, st := oeffnePGP(zwei, l); st.Unterschrift != "fremd" {
 		t.Errorf("zwei Adressen: %+v", st)
+	}
+
+	// Eine Adresse, die im kodierten Namen steckt
+	for _, name := range []string{"Ada <ada@example.org>", "ada@example.org", "Ada (ada@example.org)", "<ada@example.org>", `"Ada" <ada@example.org>,`} {
+		for _, wort := range []string{mime.BEncoding.Encode("utf-8", name+"\u00a0"), mime.QEncoding.Encode("utf-8", name+"ü"), `"` + strings.ReplaceAll(name, `"`, `\"`) + `"`} {
+			falsch := regexp.MustCompile(`(?m)^From: .*\r$`).ReplaceAll(unt, []byte("From: "+strings.ReplaceAll(wort, "$", "$$")+" <eva@example.net>\r"))
+			if _, st := oeffnePGP(falsch, l); st == nil || st.Unterschrift != "fremd" {
+				t.Errorf("Name %q: %+v", wort, st)
+			}
+		}
 	}
 
 	// Offenes, das sich als verschlüsselt ausgibt

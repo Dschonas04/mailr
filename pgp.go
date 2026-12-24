@@ -264,6 +264,12 @@ type PGPStand struct {
 	Schluessel   string `json:"schluessel,omitempty"` // Fingerabdruck oder Kennung
 }
 
+// kopfVon schneidet den Inhalt ab, für alles, was nur den Kopf braucht.
+func kopfVon(roh []byte) []byte {
+	_, inhalt := teileKopf(roh)
+	return roh[:len(roh)-len(inhalt)]
+}
+
 // einAbsender ist die Adresse aus From. Bei mehreren From-Zeilen oder Adressen
 // ist sie leer: sonst gälte die Unterschrift für die eine und angezeigt würde
 // die andere.
@@ -276,10 +282,19 @@ func einAbsender(roh []byte) string {
 		}
 	}
 	h := gomail.Header{Header: oeffne(roh).Header}
-	if l, err := h.AddressList("From"); err == nil && n == 1 && len(l) == 1 {
-		return strings.ToLower(l[0].Address)
+	l, err := h.AddressList("From")
+	if err != nil || n != 1 || len(l) != 1 {
+		return ""
 	}
-	return ""
+	adr := strings.ToLower(l[0].Address)
+	// Die Oberfläche liest den entschlüsselten Kopf. Ein Name wie „Ada
+	// <ada@example.org>“ in einem kodierten Wort sähe dort wie die Adresse aus.
+	gezeigt := liesNachricht(kopfVon(roh)).Von
+	name := strings.TrimSpace(l[0].Name)
+	if adresse(gezeigt) != adr || strings.Count(gezeigt, "@") != 1 && !strings.EqualFold(name, adr) || strings.ContainsAny(name, "<>") {
+		return ""
+	}
+	return adr
 }
 
 func (st *PGPStand) unterschrieben(l []Schluessel, von string, wer *openpgp.Entity, kennung uint64, err error) {
