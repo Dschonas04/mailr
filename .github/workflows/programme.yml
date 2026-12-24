@@ -1,0 +1,126 @@
+name: programme
+
+# Baut Mailr für Windows und macOS, spielt beide auf echten Rechnern durch und
+# legt sie bei einem Tag v* als Release ab.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - run: sudo apt-get update -q && sudo apt-get install -yq nsis librsvg2-bin
+      - run: npm ci --no-audit --no-fund && node bauen.mjs
+        working-directory: programm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: windows
+          path: programm/fertig/Mailr-Setup.exe
+          retention-days: 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: mac-roh
+          path: programm/fertig/Mailr-mac-arm64.tar.gz
+          retention-days: 1
+
+  windows:
+    needs: bauen
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: programm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: windows
+          path: programm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Installieren, durchspielen, darüber installieren, entfernen
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ziel = "$env:LOCALAPPDATA\Programs\Mailr"
+          $p = Start-Process .\Mailr-Setup.exe -ArgumentList /S -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup endet mit $($p.ExitCode)" }
+          (Get-Item "$ziel\Mailr.exe").VersionInfo | Format-List ProductName, FileVersion
+          if ((Get-Item "$ziel\Mailr.exe").VersionInfo.ProductName -ne "Mailr") { throw "Name fehlt in der exe" }
+          node probe.mjs "$ziel\Mailr.exe"
+          if ($LASTEXITCODE -ne 0) { throw "Durchlauf gescheitert" }
+          $p = Start-Process .\Mailr-Setup.exe -ArgumentList /S -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$ziel\resources\mailr-dienst.exe")) { throw "Aktualisieren gescheitert" }
+          Start-Process "$ziel\Entfernen.exe" -ArgumentList /S -Wait
+          Start-Sleep 8
+          if (Test-Path "$ziel\Mailr.exe") { throw "nicht entfernt" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: bilder-windows
+          path: programm/bild-*.png
+          retention-days: 3
+
+  mac:
+    needs: bauen
+    runs-on: macos-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: programm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: mac-roh
+          path: programm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./mac-fertig.sh Mailr-mac-arm64.tar.gz Mailr-mac-arm64.dmg
+      - name: Aus dem Abbild kopieren und durchspielen
+        run: |
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/mailr-dmg Mailr-mac-arm64.dmg
+          cp -R /tmp/mailr-dmg/Mailr.app /Applications/
+          hdiutil detach /tmp/mailr-dmg
+          codesign --verify --deep --strict /Applications/Mailr.app
+          node probe.mjs /Applications/Mailr.app/Contents/MacOS/Mailr
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: mac
+          path: programm/Mailr-mac-arm64.dmg
+          retention-days: 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: bilder-mac
+          path: programm/bild-*.png
+          retention-days: 3
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: "{windows,mac}"
+          path: fertig
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          (cd fertig && sha256sum Mailr-* > SHA256SUMS.txt)
+          awk -v v="## ${TAG#v}:" 'index($0, v) == 1 {an=1; next} /^## / {an=0} an' CHANGELOG.md > notiz.md
+          gh release create "$TAG" --title "Mailr ${TAG#v}" --notes-file notiz.md fertig/*

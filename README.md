@@ -1,6 +1,6 @@
 # Mailr
 
-E-Mail im Browser für mehrere IMAP-Postfächer. Ein Go-Programm mit SQLite, ohne weitere Dienste.
+E-Mail für mehrere IMAP-Postfächer: im Browser, als Programm für Windows und als App für den Mac. Ein Go-Programm mit SQLite, ohne weitere Dienste.
 
 - Drei Spalten wie in Thunderbird: Ordner, Liste, Mail. Tastenkürzel, Ziehen und Ablegen, Rückgängig nach dem Verschieben
 - Neue Mails kommen per IMAP IDLE, alle anderen Ordner werden alle 5 Minuten verglichen
@@ -14,6 +14,17 @@ E-Mail im Browser für mehrere IMAP-Postfächer. Ein Go-Programm mit SQLite, ohn
     go run . -demo
 
 Startet mit Beispielmails auf http://127.0.0.1:8460, ohne echtes Postfach.
+
+## Windows und Mac
+
+`Mailr-Setup.exe` und `Mailr-mac-arm64.dmg` liegen beim Release. Beim ersten Start fragt Mailr, wo die Post liegen soll:
+
+- Auf diesem Rechner: ohne Server. Mails, Suche und Regeln laufen hier, solange Mailr offen ist. Der Schlüssel für die Passwörter liegt im Schlüsselbund (Mac) oder unter DPAPI (Windows).
+- Auf dem Mailr-Server: ein eigenes Fenster auf das Mailr im Browser, überall derselbe Stand.
+
+Umstellen geht im Menü Mailr, Betriebsart ändern. Die Programme sind ohne Entwicklerkonto signiert. Windows und macOS warnen deshalb beim ersten Öffnen; auf dem Mac: Systemeinstellungen, Datenschutz & Sicherheit, Dennoch öffnen.
+
+Selbst bauen unter Linux: `cd programm && npm ci && node bauen.mjs`, danach auf einem Mac `mac-fertig.sh`.
 
 ## Betreiben
 
