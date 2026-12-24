@@ -218,7 +218,7 @@ var werkzeuge = []werkzeug{
 			aus["gespraech"] = gespraech
 			return aus, nil
 		}},
-	{name: "termine_liste", text: "Termine aus dem Kalender in einem Zeitraum, auch solche aus Einladungen in Mails. Feld antwort: ja, vielleicht, nein oder offen.",
+	{name: "termine_liste", text: "Termine aus dem Kalender in einem Zeitraum, auch solche aus Einladungen in Mails. Termine aus verschlüsselten Mails heißen nur „Beschäftigt“. Feld antwort: ja, vielleicht, nein oder offen.",
 		schema: feldListe(nil, obj{"von": text("Tag wie 2026-12-24, Vorgabe heute"), "tage": zahl("Länge des Zeitraums, Vorgabe 14", 1, 366)}),
 		f: func(a *App, _ *http.Request, z Zugang, roh json.RawMessage) (any, error) {
 			p, err := lies[struct {
@@ -244,6 +244,7 @@ var werkzeuge = []werkzeug{
 			}
 			aus := []obj{}
 			for _, t := range l[:min(len(l), 300)] {
+				t = t.verhuellt()
 				form, ort, ende := "2006-01-02 15:04", time.Local, t.Ende
 				if t.Ganztags {
 					form, ort, ende = time.DateOnly, time.UTC, t.Ende-1
@@ -253,7 +254,9 @@ var werkzeuge = []werkzeug{
 					o["ort"] = t.Ort
 				}
 				if t.Einladung {
-					o["von"] = t.Organisator.Adresse
+					if !t.Geheim {
+						o["von"] = t.Organisator.Adresse
+					}
 					if o["antwort"] = t.Antwort; t.Antwort == "" {
 						o["antwort"] = "offen"
 					}

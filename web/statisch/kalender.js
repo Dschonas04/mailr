@@ -3,7 +3,7 @@
   const TAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
   const STAND = { ja: "zugesagt", vielleicht: "mit Vorbehalt", nein: "abgesagt" };
   const STUNDE = 44; // Höhe in der Wochenansicht
-  let sicht = "monat", tag = heute(), termine = [], frei = new Map(), konten = [], bearbeitet = null, vonMail = "", lauf = 0;
+  let sicht = "monat", tag = heute(), termine = [], frei = new Map(), konten = [], bearbeitet = null, vonMail = "", geheim = false, lauf = 0;
 
   function heute() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
   const plus = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
@@ -132,7 +132,7 @@
       if (!isNaN(d)) tag = d;
       zeichne();
       const [h, m] = (p.get("zeit") || "").split(":");
-      neu(tag, h ? Number(h) + Number(m) / 60 : null, { titel: p.get("titel"), ort: p.get("ort"), mail: p.get("mail") });
+      neu(tag, h ? Number(h) + Number(m) / 60 : null, { titel: p.get("titel"), ort: p.get("ort"), mail: p.get("mail"), geheim: p.get("geheim") === "1" });
       return;
     }
     if (["monat", "woche", "liste"].includes(weg)) {
@@ -158,6 +158,7 @@
     if (eigen) fuss.push(el("button", { type: "button", class: "primaer", onclick: () => { zu(); bearbeite(t); } }, "Bearbeiten"));
     d.replaceChildren(el("h2", {}, t.titel || "(ohne Titel)"), el("p", {}, zeitraum(t) + (t.regel ? ", wiederholt sich" : "")),
       ...[t.abgesagt ? el("p", { class: "warnung" }, "Abgesagt") : null,
+        t.geheim ? el("p", { class: "muted" }, symbol("lock"), " Aus einer verschlüsselten Mail: Antworten gehen verschlüsselt, Abo und KI-Zugang sehen nur „Beschäftigt“.") : null,
         t.ort ? el("p", {}, symbol("map-pin"), " ", ...links(t.ort)) : null,
         t.notiz ? el("div", { class: "notiz" }, ...links(t.notiz)) : null,
         t.organisator.adresse ? el("p", { class: "muted" }, "Eingeladen von " + (t.organisator.name || t.organisator.adresse)) : null,
@@ -179,7 +180,7 @@
   function zeiten() { const g = $("t-ganztags").checked; for (const i of ["t-vonzeit", "t-biszeit"]) { $(i).hidden = g; $(i).required = !g; } }
   function neu(d, stunde, mehr) {
     form("Neuer Termin");
-    bearbeitet = null; vonMail = mehr && mehr.mail || "";
+    bearbeitet = null; vonMail = mehr && mehr.mail || ""; geheim = !!(mehr && mehr.geheim);
     // Ein Datum aus einer Mail ohne Uhrzeit wird ganztägig
     if (mehr && stunde == null) $("t-ganztags").checked = true;
     if (stunde == null) stunde = gleich(d, new Date()) ? Math.min(22, new Date().getHours() + 1) : 9;
@@ -191,7 +192,7 @@
   // Bei einer Reihe wird immer die ganze bearbeitet, vom ersten Tag an.
   async function bearbeite(t) {
     form(t.regel ? "Reihe bearbeiten" : "Termin bearbeiten");
-    bearbeitet = t; vonMail = "";
+    bearbeitet = t; vonMail = ""; geheim = !!t.geheim;
     const a = alsTag(t.reiheAb || t.beginn, t.ganztags), b = alsTag((t.reiheAb || t.beginn) + (t.ende - t.beginn) - (t.ganztags ? 86400 : 0), t.ganztags);
     $("t-titel").value = t.titel; $("t-ort").value = t.ort; $("t-notiz").value = t.notiz;
     $("t-von").value = tagText(a); $("t-bis").value = tagText(b);
@@ -219,7 +220,7 @@
     $("t-sichern").disabled = true;
     try {
       const d = await api("termine", { id: bearbeitet ? bearbeitet.id : 0, titel: $("t-titel").value, ort: $("t-ort").value, notiz: $("t-notiz").value, beginn: w("von"), ende: w("bis"), ganztags: g,
-        zone: ZONE, regel: $("t-regel").value, gaeste: $("t-gaeste").value, konto: Number(konto) || 0, von: von || "", mail: vonMail });
+        zone: ZONE, regel: $("t-regel").value, gaeste: $("t-gaeste").value, konto: Number(konto) || 0, von: von || "", mail: vonMail, geheim });
       $("t-dialog").close();
       if (d.hinweis) melde(d.hinweis, true); else melde($("t-gaeste").value.trim() ? "Gespeichert, die Gäste bekommen eine Mail" : "Gespeichert");
       zeichne(true);

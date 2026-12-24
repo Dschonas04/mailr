@@ -82,7 +82,7 @@ Unter Einstellungen einen OpenPGP-Schlüssel anlegen oder den eigenen einlesen. 
 
 - Geheime Schlüssel liegen mit `MAILR_SCHLUESSEL` verschlüsselt in der Datenbank. Entschlüsselt wird auf dem Server, wer ihn betreibt, kann also mitlesen. Auf dem eigenen Rechner bist das nur du.
 - Absender, Empfänger und Zeit bleiben sichtbar, der Betreff ist verschlüsselt. Entwürfe liegen unverschlüsselt.
-- Suche und KI-Zugang sehen von verschlüsselten Mails nur den Kopf.
+- Suche und KI-Zugang sehen von verschlüsselten Mails nur den Kopf. Termine daraus heißen im KI-Zugang und im Kalender-Abo nur „Beschäftigt“.
 - S/MIME gibt es nicht.
 
 ## Suchen

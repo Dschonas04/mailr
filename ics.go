@@ -64,7 +64,19 @@ type Termin struct {
 	Mail        string       `json:"mail,omitempty"`     // Message-ID dazu
 	Absender    string       `json:"absender,omitempty"` // eigene Adresse, von der eingeladen wird
 
+	// Geheim: stammt aus einer verschlüsselten Mail. Antworten gehen nur
+	// verschlüsselt hinaus, KI-Zugang und Abo zeigen nur, dass da etwas ist.
+	Geheim bool `json:"geheim,omitempty"`
+
 	reiheAb int64 // bei einem Vorkommen: Beginn der ganzen Reihe
+}
+
+// verhuellt lässt von einem geheimen Termin nur die Zeit übrig.
+func (t Termin) verhuellt() Termin {
+	if t.Geheim {
+		t.Titel, t.Ort, t.Notiz, t.Organisator, t.Gaeste = "Beschäftigt", "", "", Teilnehmer{}, nil
+	}
+	return t
 }
 
 // Kalender ist der Inhalt einer ICS-Datei.

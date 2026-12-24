@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.1: 24.12.2026
+
+- Termine aus verschlüsselten Mails bleiben vertraulich: Antworten und Einladungen dazu gehen nur verschlüsselt hinaus, im Kalender-Abo und beim KI-Zugang steht nur „Beschäftigt“
+
 ## 0.3.0: 24.12.2026
 
 Kalender:

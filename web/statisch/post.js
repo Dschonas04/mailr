@@ -299,7 +299,7 @@
   }
   function zeichneErkannt(d) {
     const e = d.erkannt, tag = new Date(e.tag + "T00:00");
-    const p = new URLSearchParams({ titel: d.mail.betreff.replace(/^((re|aw|fwd|wg):\s*)+/i, ""), tag: e.tag, zeit: e.zeit, ort: e.ort || "", mail: d.kennung });
+    const p = new URLSearchParams({ titel: d.mail.betreff.replace(/^((re|aw|fwd|wg):\s*)+/i, ""), tag: e.tag, zeit: e.zeit, ort: e.ort || "", mail: d.kennung, geheim: d.pgp && d.pgp.verschluesselt ? "1" : "" });
     return el("div", { class: "bilderleiste" }, symbol("calendar"), "„" + e.text + "“: " + tag.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + (e.zeit ? ", " + e.zeit + " Uhr" : ""),
       el("a", { class: "knopf klein", href: "/kalender#neu?" + p }, "Termin daraus machen"));
   }

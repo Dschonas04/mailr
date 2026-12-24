@@ -179,6 +179,7 @@ func (s *Speicher) uebernimm(besitzer string, konto uint32, n Nachricht, vonHand
 		}
 		t := x.Termin
 		t.Quelle, t.Konto, t.Von, t.Mail = "mail", konto, von, n.Kennung
+		t.Geheim = n.PGP != nil && n.PGP.Verschluesselt
 		if err := s.uebernimmTermin(besitzer, x.Methode, t, eigen, vonHand); err != nil {
 			return err
 		}
@@ -286,7 +287,7 @@ func (s *Speicher) uebernimmTermin(besitzer, methode string, t Termin, eigen map
 			return nil
 		}
 		weg = weg || alt.weg && !vonHand && t.Folge == alt.Folge
-		neu.Antwort = alt.Antwort
+		neu.Antwort, neu.Geheim = alt.Antwort, t.Geheim || alt.Geheim
 		if neu.Beginn != alt.Beginn || neu.Ende != alt.Ende || neu.Regel != alt.Regel {
 			neu.Antwort = "" // zur neuen Zeit hat noch niemand zugesagt
 		}
@@ -294,7 +295,7 @@ func (s *Speicher) uebernimmTermin(besitzer, methode string, t Termin, eigen map
 	if methode == "CANCEL" {
 		if alt != nil { // Absagen kommen oft ohne die Einzelheiten
 			neu = alt.Termin
-			neu.Folge, neu.Stempel = t.Folge, t.Stempel
+			neu.Folge, neu.Stempel, neu.Geheim = t.Folge, t.Stempel, t.Geheim || alt.Geheim
 		} else if t.Beginn == 0 {
 			return nil
 		}
@@ -478,7 +479,7 @@ func (a *App) apiTerminAntwort(w http.ResponseWriter, r *http.Request, b string)
 	text := wort + ": " + t.Titel + "\n" + wannText(t)
 	an := mail.Address{Name: t.Organisator.Name, Address: t.Organisator.Adresse}
 	err = a.sende(r.Context(), b, Brief{Konto: k.ID, Von: ich.Adresse, An: an.String(), Betreff: wort + ": " + t.Titel, Text: text,
-		Kalender: schreibICS("REPLY", []Termin{antwort}), Methode: "REPLY"})
+		Kalender: schreibICS("REPLY", []Termin{antwort}), Methode: "REPLY", Verschluesselt: t.Geheim})
 	if err != nil {
 		fehler(w, err)
 		return
@@ -512,7 +513,7 @@ func (a *App) ladeEin(ctx context.Context, besitzer, methode string, t Termin, g
 		text += "\n\n" + t.Notiz
 	}
 	return a.sende(ctx, besitzer, Brief{Konto: t.Konto, Von: t.Absender, An: strings.Join(an, ", "), Betreff: wort + ": " + t.Titel, Text: text,
-		Kalender: schreibICS(methode, []Termin{t}), Methode: methode})
+		Kalender: schreibICS(methode, []Termin{t}), Methode: methode, Verschluesselt: t.Geheim})
 }
 
 func (a *App) apiTerminSpeichern(w http.ResponseWriter, r *http.Request, b string) {
@@ -530,6 +531,7 @@ func (a *App) apiTerminSpeichern(w http.ResponseWriter, r *http.Request, b strin
 		Konto    uint32 `json:"konto"`
 		Von      string `json:"von"`
 		Mail     string `json:"mail"`
+		Geheim   bool   `json:"geheim"`
 	}
 	if !rein(w, r, &p) {
 		return
@@ -551,6 +553,7 @@ func (a *App) apiTerminSpeichern(w http.ResponseWriter, r *http.Request, b strin
 	} else {
 		zufall := make([]byte, 16)
 		_, _ = rand.Read(zufall)
+		t.Geheim = p.Geheim
 		t.UID, t.Mail = hex.EncodeToString(zufall)+"@mailr", kuerze(p.Mail, 500)
 	}
 	t.Titel, t.Ort, t.Notiz = kuerze(strings.Join(strings.Fields(p.Titel), " "), 500), kuerze(strings.TrimSpace(p.Ort), 1000), kuerze(strings.TrimSpace(p.Notiz), maxTerminTexte)
@@ -783,7 +786,9 @@ func (a *App) apiTermineEinlesen(w http.ResponseWriter, r *http.Request, b strin
 	gib(w, obj{"anzahl": n, "gesamt": len(kal.Termine)}, nil)
 }
 
-func (a *App) alsDatei(w http.ResponseWriter, besitzer string) {
+// alsDatei gibt den ganzen Kalender aus. fuerAbo verhüllt Geheimes: die Adresse
+// eines Abos liegt bei anderen Programmen und Diensten.
+func (a *App) alsDatei(w http.ResponseWriter, besitzer string, fuerAbo bool) {
 	l, err := a.sp.termineRoh(besitzer, "weg=0")
 	if err != nil {
 		fehler(w, err)
@@ -793,6 +798,9 @@ func (a *App) alsDatei(w http.ResponseWriter, besitzer string) {
 	for _, t := range l {
 		if t.Antwort == "nein" {
 			continue
+		}
+		if fuerAbo {
+			t.Termin = t.verhuellt()
 		}
 		if t.Einladung && t.Antwort == "" {
 			t.Titel += " (offen)"
@@ -808,7 +816,9 @@ func (a *App) alsDatei(w http.ResponseWriter, besitzer string) {
 	_, _ = io.WriteString(w, schreibICS("PUBLISH", aus))
 }
 
-func (a *App) apiTermineDatei(w http.ResponseWriter, _ *http.Request, b string) { a.alsDatei(w, b) }
+func (a *App) apiTermineDatei(w http.ResponseWriter, _ *http.Request, b string) {
+	a.alsDatei(w, b, false)
+}
 
 // abo liefert den Kalender an Telefone und andere Programme. Der Schlüssel
 // steht in der Adresse, weil Kalender keine andere Anmeldung können.
@@ -819,7 +829,7 @@ func (a *App) abo(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Diesen Kalender gibt es nicht", http.StatusNotFound)
 		return
 	}
-	a.alsDatei(w, besitzer)
+	a.alsDatei(w, besitzer, true)
 }
 
 func (a *App) apiAbo(w http.ResponseWriter, _ *http.Request, b string) {

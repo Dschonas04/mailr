@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"io"
 	"mime"
@@ -423,5 +424,78 @@ func TestPGPFalscheAbsender(t *testing.T) {
 	}
 	if e, err := openpgp.ReadEntity(packet.NewReader(&fertig)); err != nil || len(e.Identities) != 1 {
 		t.Errorf("gespeichert: %v %+v", err, e)
+	}
+}
+
+func TestGeheimerTermin(t *testing.T) {
+	p := stelleAuf(t)
+	p.ruf("POST", "/api/pgp/neu", obj{"adresse": "ada@example.org"}, nil)
+	bund, err := p.a.sp.schluessel(ich)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mira := testBund(t, "mira@example.com")
+	ics := strings.Replace(einladung("REQUEST", "geheim", 0, "SUMMARY:Übernahme\r\nLOCATION:Tresorraum\r\nDTSTART:20270201T100000Z"), "verein@", "ada@", 1)
+	roh, an, _ := Brief{An: "ada@example.org", Betreff: "Einladung", Text: "x", Kalender: ics, Methode: "REQUEST"}.baue(Konto{Adresse: "mira@example.com", Absender: "Mira"}, nil)
+	roh, err = schuetze(roh, append(mira, offen(bund[0])), "mira@example.com", an, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.kommt(string(roh))
+	if p.id("geheim") != 0 {
+		t.Error("Verschlüsseltes von selbst eingetragen")
+	}
+	nr := itoa(p.eine("in:eingang").ID)
+	p.ruf("POST", "/api/mail/"+nr+"/termine", obj{}, nil)
+	l := p.termine().Termine
+	if len(l) != 1 || !l[0].Geheim || l[0].Titel != "Übernahme" {
+		t.Fatalf("%+v", l)
+	}
+
+	// Ohne Miras Schlüssel geht keine Antwort hinaus, auch keine offene
+	if c := p.ruf("POST", "/api/termine/"+itoa(l[0].ID)+"/antwort", obj{"antwort": "ja"}, nil); c != 400 {
+		t.Errorf("offene Antwort: %d", c)
+	}
+	if n := len(p.finde("in:gesendet")); n != 0 {
+		t.Errorf("%d gesendet", n)
+	}
+	p.ruf("POST", "/api/mail/"+nr+"/schluessel", obj{}, nil)
+	if c := p.ruf("POST", "/api/termine/"+itoa(l[0].ID)+"/antwort", obj{"antwort": "ja"}, nil); c != 200 {
+		t.Fatalf("Antwort: %d", c)
+	}
+	p.bis("verschickt", func() bool { return len(p.finde("in:gesendet")) == 1 })
+	zu, _ := p.a.sp.hole(p.eine("in:gesendet").hash)
+	if !bytes.Contains(zu, []byte("multipart/encrypted")) || bytes.Contains(zu, []byte("bernahme")) || !bytes.Contains(zu, []byte("Subject: ...")) {
+		t.Errorf("Antwort: %s", zu)
+	}
+	bund, _ = p.a.sp.schluessel(ich)
+	auf, _ := oeffnePGP(zu, bund)
+	if n := liesNachricht(auf); len(n.Kalender) != 1 || n.Betreff != "Zusage: Übernahme" {
+		t.Errorf("%+v", n)
+	}
+
+	// Abo und KI-Zugang sehen nur die Zeit
+	var a struct{ Weg string }
+	p.ruf("POST", "/api/kalenderabo", obj{}, &a)
+	r, err := http.Get(p.web.URL + a.Weg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Body.Close()
+	abo, _ := io.ReadAll(r.Body)
+	var ki []byte
+	for _, w := range werkzeuge {
+		if w.name == "termine_liste" {
+			x, err := w.f(p.a, nil, Zugang{besitzer: ich}, json.RawMessage(`{"von":"2027-02-01","tage":1}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			ki, _ = json.Marshal(x)
+		}
+	}
+	for was, s := range map[string]string{"Abo": string(abo), "KI": string(ki)} {
+		if !strings.Contains(s, "Beschäftigt") || strings.Contains(s, "bernahme") || strings.Contains(s, "Tresor") || strings.Contains(s, "mira@") {
+			t.Errorf("%s: %s", was, s)
+		}
 	}
 }

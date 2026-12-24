@@ -81,7 +81,7 @@ Create an OpenPGP key under settings or import your own. The lock in the compose
 
 - Private keys are stored encrypted with `MAILR_SCHLUESSEL`. Decryption happens on the server, so whoever runs it can read along. On your own computer that is only you.
 - Sender, recipients and time stay visible, the subject is encrypted. Drafts are stored unencrypted.
-- Search and assistants only see the header of encrypted messages.
+- Search and assistants only see the header of encrypted messages. Appointments taken from them show up as "Beschäftigt" (busy) for assistants and in the calendar subscription.
 - S/MIME is not supported.
 
 ## Search
