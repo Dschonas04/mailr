@@ -169,12 +169,25 @@ func (s *Speicher) uebernimm(besitzer string, konto uint32, n Nachricht, vonHand
 		return err
 	}
 	eigen, von := eigeneAdressen(konten), adresse(n.Von)
+	gezeigt := 0
 	for _, roh := range n.Kalender {
 		kal, err := liesICS(roh)
 		if err != nil {
 			continue
 		}
-		for _, t := range kal.Termine[:min(len(kal.Termine), maxJeMail)] {
+		if vonHand && kal.Methode == "CANCEL" {
+			continue
+		}
+		grenze := maxJeMail
+		if vonHand { // nur, was die Mail auch anzeigt
+			grenze = maxGezeigt
+		}
+		for _, t := range kal.Termine[:min(len(kal.Termine), grenze)] {
+			if vonHand {
+				if gezeigt++; gezeigt > maxGezeigt {
+					return nil
+				}
+			}
 			t.Quelle, t.Konto, t.Von, t.Mail = "mail", konto, von, n.Kennung
 			if err := s.uebernimmTermin(besitzer, kal.Methode, t, eigen, vonHand); err != nil {
 				return err
@@ -222,6 +235,7 @@ func (s *Speicher) uebernimmTermin(besitzer, methode string, t Termin, eigen map
 	}
 	neu := t
 	weg := false
+	var weicht []uint32
 	darf := func(x Termin) bool {
 		return x.Quelle != "selbst" && t.Von != "" && (t.Von == x.Von || t.Von == x.Organisator.Adresse)
 	}
@@ -246,15 +260,14 @@ func (s *Speicher) uebernimmTermin(besitzer, methode string, t Termin, eigen map
 			return err
 		}
 		for _, x := range andere {
-			if x.Von == t.Von || x.Quelle != "mail" {
+			if x.Von == t.Von {
 				continue
 			}
 			if !vonHand {
 				return nil
 			}
-			// Von Hand gewählt ist diese Reihe, das Fremde weicht.
-			if _, err := s.db.Exec("DELETE FROM termine WHERE id=?", x.ID); err != nil {
-				return err
+			if x.Quelle == "mail" { // von Hand gewählt ist diese Reihe, das Fremde weicht
+				weicht = append(weicht, x.ID)
 			}
 		}
 	}
@@ -285,7 +298,10 @@ func (s *Speicher) uebernimmTermin(besitzer, methode string, t Termin, eigen map
 	// Gezählt wird, was danach neu als offene Reihe zu sehen wäre, egal ob es
 	// vorher fehlte, gelöscht, beantwortet oder ein einzelner Termin war.
 	offen := func(x Termin, weg bool) bool { return !weg && x.Regel != "" && x.Antwort == "" }
-	if offen(neu, weg) && (alt == nil || !offen(alt.Termin, alt.weg)) && !vonHand {
+	// Wer eine Reihe verlegt, die schon im Kalender steht, kommt immer durch:
+	// sonst könnte ein anderer Absender die Grenze füllen und das verhindern.
+	steht := alt != nil && !alt.weg && alt.Regel != ""
+	if offen(neu, weg) && !steht && !vonHand {
 		var alle, seine int
 		if err := s.db.QueryRow(`SELECT COUNT(*), COALESCE(SUM(COALESCE(inhalt->>'von','')=?),0) FROM termine WHERE besitzer=? AND weg=0 AND inhalt->>'quelle'='mail'
 			AND COALESCE(inhalt->>'regel','')<>'' AND COALESCE(inhalt->>'antwort','')=''`, t.Von, besitzer).Scan(&alle, &seine); err != nil {
@@ -298,7 +314,12 @@ func (s *Speicher) uebernimmTermin(besitzer, methode string, t Termin, eigen map
 	}
 	if alt != nil && t.RID == 0 && t.Folge > alt.Folge {
 		// Eine neue Fassung der Reihe ersetzt frühere Ausnahmen
-		if _, err := s.db.Exec("DELETE FROM termine WHERE besitzer=? AND uid=? AND rid<>0 AND inhalt->>'folge'<?", besitzer, t.UID, t.Folge); err != nil {
+		if _, err := s.db.Exec("DELETE FROM termine WHERE besitzer=? AND uid=? AND rid<>0 AND inhalt->>'quelle'='mail' AND inhalt->>'folge'<?", besitzer, t.UID, t.Folge); err != nil {
+			return err
+		}
+	}
+	for _, id := range weicht {
+		if _, err := s.db.Exec("UPDATE termine SET weg=1 WHERE id=?", id); err != nil {
 			return err
 		}
 	}
@@ -354,7 +375,7 @@ func (a *App) termineDerMail(besitzer string, n Nachricht) ([]MailTermin, error)
 			continue
 		}
 		for _, t := range kal.Termine {
-			if len(aus) == 5 {
+			if len(aus) == maxGezeigt {
 				return aus, nil
 			}
 			m := MailTermin{Termin: t, Methode: kal.Methode, Gleichzei: []string{}}

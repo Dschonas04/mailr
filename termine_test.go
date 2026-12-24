@@ -218,6 +218,17 @@ func TestAusnahmenVonFremden(t *testing.T) {
 	if n := reihen(); n != maxReihenJe {
 		t.Errorf("%d Reihen nach dem Löschen", n)
 	}
+	// Ist die Grenze voll, darf Mira ihre bestehende, beantwortete Reihe trotzdem verlegen
+	if _, err := p.a.sp.db.Exec("UPDATE termine SET inhalt=json_set(inhalt,'$.von','mira@example.com') WHERE inhalt->>'von'='eva@example.net' AND inhalt->>'regel'<>''"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.a.sp.db.Exec("UPDATE termine SET inhalt=json_set(inhalt,'$.antwort','ja') WHERE uid='r'"); err != nil {
+		t.Fatal(err)
+	}
+	p.kommt(icsMail(mira, "Neue Zeit", "REQUEST", einladung("REQUEST", "r", 7, strings.ReplaceAll(strings.ReplaceAll(reihe, "Reihe", "Verlegte"), "T10", "T12"))))
+	if s := titel(); strings.Count(s, "Verlegte") != 3 {
+		t.Errorf("Verlegung bei voller Grenze: %s", s)
+	}
 	// Ohne Absender trägt sich nichts ein
 	vorher := titel()
 	p.kommt(strings.Replace(icsMail(eva, "Namenlos", "REQUEST", einladung("REQUEST", "ohne", 0, reihe)), "From: "+eva+"\r\n", "", 1))

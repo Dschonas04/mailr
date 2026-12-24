@@ -21,6 +21,7 @@ const (
 	maxSchritte    = 20000
 	maxAusnahmen   = 5000 // EXDATE je Datei
 	maxJeMail      = 200
+	maxGezeigt     = 5   // Termine, die eine geöffnete Mail zeigt
 	maxReihenJe    = 20  // unbeantwortete Reihen je Absender
 	maxReihen      = 200 // unbeantwortete Reihen aus Mails, mehr nimmt der Kalender nicht an
 	maxGaeste      = 200
