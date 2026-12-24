@@ -54,6 +54,27 @@ func (a *App) wege() http.Handler {
 	m.HandleFunc("GET /api/suche", a.fuer(a.apiSuche))
 	m.HandleFunc("GET /zahlen", a.fuer(seite("zahlen", "In Zahlen")))
 	m.HandleFunc("GET /api/zahlen", a.fuer(a.apiZahlen))
+	m.HandleFunc("GET /kalender", a.fuer(seite("kalender", "Kalender")))
+	m.HandleFunc("GET /abo/{datei}", a.abo)
+	m.HandleFunc("GET /api/termine", a.fuer(a.apiTermine))
+	m.HandleFunc("GET /api/termine/kalender.ics", a.fuer(a.apiTermineDatei))
+	m.HandleFunc("POST /api/termine", a.fuer(a.apiTerminSpeichern))
+	m.HandleFunc("POST /api/termine/einlesen", a.fuer(a.apiTermineEinlesen))
+	m.HandleFunc("POST /api/termine/{id}/antwort", a.fuer(a.apiTerminAntwort))
+	m.HandleFunc("DELETE /api/termine/{id}", a.fuer(a.apiTerminWeg))
+	m.HandleFunc("GET /api/kalenderabo", a.fuer(a.apiAbo))
+	m.HandleFunc("POST /api/kalenderabo", a.fuer(a.apiAboNeu))
+	m.HandleFunc("DELETE /api/kalenderabo", a.fuer(a.apiAboWeg))
+	m.HandleFunc("POST /api/mail/{id}/termine", a.fuer(a.apiMailTermine))
+	m.HandleFunc("GET /api/pgp", a.fuer(a.apiPGP))
+	m.HandleFunc("GET /api/pgp/fuer", a.fuer(a.apiPGPFuer))
+	m.HandleFunc("POST /api/pgp/neu", a.fuer(a.apiPGPNeu))
+	m.HandleFunc("POST /api/pgp/einlesen", a.fuer(a.apiPGPEinlesen))
+	m.HandleFunc("GET /api/pgp/{id}/oeffentlich", a.fuer(a.apiPGPOeffentlich))
+	m.HandleFunc("POST /api/pgp/{id}/geheim", a.fuer(a.apiPGPGeheim))
+	m.HandleFunc("POST /api/pgp/{id}/geprueft", a.fuer(a.apiPGPGeprueft))
+	m.HandleFunc("DELETE /api/pgp/{id}", a.fuer(a.apiPGPWeg))
+	m.HandleFunc("POST /api/mail/{id}/schluessel", a.fuer(a.apiMailSchluessel))
 	m.HandleFunc("GET /api/kontakte", a.fuer(a.apiKontakte))
 	m.HandleFunc("GET /api/ereignisse", a.fuer(a.apiEreignisse))
 	m.HandleFunc("GET /api/mail/{id}", a.fuer(a.apiMail))
@@ -208,11 +229,20 @@ func (a *App) lade(besitzer string, id uint32) (Mail, []byte, Nachricht, error) 
 	if err != nil {
 		return m, nil, Nachricht{}, err
 	}
-	return m, roh, liesNachricht(roh), nil
+	l, err := a.sp.schluessel(besitzer)
+	if err != nil {
+		return m, nil, Nachricht{}, err
+	}
+	roh, st := oeffnePGP(roh, l)
+	n := liesNachricht(roh)
+	if n.PGP = st; st != nil && st.Verschluesselt && st.Fehler == "" {
+		m.Betreff = n.Betreff // Thunderbird verschlüsselt auch den Betreff
+	}
+	return m, roh, n, nil
 }
 
 func (a *App) apiMail(w http.ResponseWriter, r *http.Request, b string) {
-	m, _, n, err := a.lade(b, nummer(r, "id"))
+	m, roh, n, err := a.lade(b, nummer(r, "id"))
 	if err != nil {
 		fehler(w, err)
 		return
@@ -244,11 +274,29 @@ func (a *App) apiMail(w http.ResponseWriter, r *http.Request, b string) {
 			anhaenge = append(anhaenge, x)
 		}
 	}
+	if n.PGP != nil && n.PGP.Verschluesselt {
+		fremd = false // Bilder von draußen bleiben ganz weg, siehe apiHTML
+	}
+	bund, err := a.sp.schluessel(b)
+	if err != nil {
+		fehler(w, err)
+		return
+	}
+	neue, anders := neueSchluessel(roh, n, bund)
 	antwortAn := n.AntwortAn
 	if antwortAn == "" {
 		antwortAn = n.Von
 	}
-	gib(w, obj{"mail": m, "absender": anzeigename(m.Von), "adresse": adresse(m.Von), "text": n.Text, "html": n.HTML != "", "fremd": fremd,
+	termine, err := a.termineDerMail(b, n)
+	if err != nil {
+		fehler(w, err)
+		return
+	}
+	var erkannt *Datumsfund
+	if len(n.Kalender) == 0 && n.Abmelden == "" && !a.vonMir(b, m.Von) {
+		erkannt = erkenneTermin(n.Text, time.Unix(m.Datum, 0))
+	}
+	gib(w, obj{"pgp": n.PGP, "schluessel": neue, "schluesselAnders": anders, "kennung": n.Kennung, "termine": termine, "erkannt": erkannt, "mail": m, "absender": anzeigename(m.Von), "adresse": adresse(m.Von), "text": n.Text, "html": n.HTML != "", "fremd": fremd,
 		"anhaenge": anhaenge, "gespraech": gespraech, "antwortAn": antwortAn, "abmelden": n.Abmelden, "zaehlpixel": zaehlpixel}, nil)
 }
 
@@ -263,7 +311,8 @@ func (a *App) apiHTML(w http.ResponseWriter, r *http.Request, b string) {
 	}
 	s, _ := htmlMitBildern(roh, n)
 	bilder := "data:"
-	if r.URL.Query().Get("bilder") == "1" {
+	// In entschlüsselten Mails könnte eine Bildadresse den Klartext hinaustragen.
+	if r.URL.Query().Get("bilder") == "1" && (n.PGP == nil || !n.PGP.Verschluesselt) {
 		bilder = "data: https: http:"
 	}
 	k := w.Header()
@@ -293,12 +342,7 @@ func (a *App) apiQuelle(w http.ResponseWriter, r *http.Request, b string) {
 }
 
 func (a *App) apiAnhang(w http.ResponseWriter, r *http.Request, b string) {
-	m, err := a.sp.mail(b, nummer(r, "id"))
-	if err != nil {
-		fehler(w, err)
-		return
-	}
-	roh, err := a.sp.hole(m.hash)
+	_, roh, _, err := a.lade(b, nummer(r, "id"))
 	if err != nil {
 		fehler(w, err)
 		return

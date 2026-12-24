@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -50,6 +51,8 @@ type Nachricht struct {
 	Text, HTML           string
 	Abmelden             string // Adresse zum Abbestellen: https: oder mailto:
 	Anhaenge             []Anhang
+	Kalender             []string  // Inhalt der mitgeschickten ICS-Dateien
+	PGP                  *PGPStand // nil: weder verschlüsselt noch unterschrieben
 }
 
 // leseTeile geht alle Teile einer Mail durch. Beschädigtes wird so weit
@@ -109,6 +112,10 @@ func dateiname(e *message.Entity, param map[string]string, nr int) string {
 	return name
 }
 
+func istKalender(a Anhang) bool {
+	return a.Typ == "text/calendar" || a.Typ == "application/ics" || strings.HasSuffix(strings.ToLower(a.Name), ".ics")
+}
+
 func istAnhang(e *message.Entity, typ string) bool {
 	art, _, _ := e.Header.ContentDisposition()
 	return strings.EqualFold(art, "attachment") || (typ != "text/plain" && typ != "text/html")
@@ -143,7 +150,19 @@ func liesNachricht(roh []byte) Nachricht {
 		nr++
 		if istAnhang(e, typ) {
 			a := Anhang{Nr: nr, Typ: typ, Name: dateiname(e, param, nr), Kennung: strings.Trim(e.Header.Get("Content-Id"), "<> ")}
-			a.Groesse, _ = io.Copy(io.Discard, e.Body)
+			if istKalender(a) {
+				if a.Name == fmt.Sprintf("Anhang-%d", nr) {
+					a.Name = "Termin.ics"
+				}
+				b, _ := io.ReadAll(io.LimitReader(e.Body, maxICS+1))
+				// Google schickt denselben Termin als Teil und als Anhang.
+				if s := gueltig(string(b)); len(n.Kalender) < 10 && !slices.Contains(n.Kalender, s) {
+					n.Kalender = append(n.Kalender, s)
+				}
+				a.Groesse = int64(len(b))
+			}
+			rest, _ := io.Copy(io.Discard, e.Body)
+			a.Groesse += rest
 			n.Anhaenge = append(n.Anhaenge, a)
 			return
 		}

@@ -223,7 +223,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", () => { if (!fenster) oeffneSicher(); else { if (fenster.isMinimized()) fenster.restore(); fenster.focus(); } });
   app.whenReady().then(() => {
-    session.defaultSession.setPermissionRequestHandler((_w, recht, antwort) => antwort(recht === "clipboard-sanitized-write"));
+    session.defaultSession.setPermissionRequestHandler((_w, recht, antwort) => antwort(["clipboard-sanitized-write", "notifications"].includes(recht)));
     menue();
     oeffneSicher();
   });

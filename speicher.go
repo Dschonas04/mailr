@@ -337,6 +337,7 @@ func (s *Speicher) neueMail(o Ordner, uid uint32, marken suche.Marke, eingang ti
 	s.geaendert = true
 	s.index.Dazu(suche.Dok{ID: id, Attribut: suche.Attribut{Datum: datum.Unix(), Konto: o.Konto, Ordner: o.ID, Marken: marken,
 		Groesse: uint32(len(roh)), Gruppe: uint64(gruppe)}, Text: n.Text, Betreff: n.Betreff, Von: n.Von, An: n.An + " " + n.Cc, Datei: liste})
+	s.termineAus(o, n)
 	return id, nil
 }
 

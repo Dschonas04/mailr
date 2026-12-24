@@ -113,7 +113,77 @@
   $("x-konfetti").checked = vorliebe("konfetti") === "1";
   $("x-konfetti").onchange = (e) => vorliebe("konfetti", e.target.checked ? "1" : "0");
 
-  const alles = () => Promise.all([ladeKonten(), ladeRegeln(), ladeZugaenge()]).catch(scheitert);
+  // Kalender
+  $("x-erinnern").value = vorliebe("erinnern");
+  $("x-erinnern").onchange = (e) => vorliebe("erinnern", e.target.value);
+  if ("Notification" in window && Notification.permission === "default") {
+    $("x-melden").hidden = false;
+    $("x-melden").querySelector("button").onclick = async () => { await Notification.requestPermission(); $("x-melden").hidden = Notification.permission !== "default"; };
+  }
+  $("kal-datei").onchange = async (e) => {
+    const f = e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    const d = new FormData();
+    d.append("datei", f);
+    try { const x = await api("termine/einlesen", d); $("kal-stand").textContent = x.anzahl + " von " + x.gesamt + " Terminen eingelesen"; } catch (x) { $("kal-stand").textContent = x.message; }
+  };
+  if ($("abo-neu")) {
+    const zeige = (an) => { $("abo-weg").hidden = !an; $("abo-neu").textContent = an ? "Neue Adresse erstellen" : "Adresse erstellen"; };
+    api("kalenderabo").then((d) => zeige(d.an), scheitert);
+    $("abo-neu").onclick = async () => {
+      if (!$("abo-weg").hidden && !confirm("Die bisherige Adresse gilt dann nicht mehr. Neue erstellen?")) return;
+      try { const d = await api("kalenderabo", {}); $("abo-adresse").textContent = location.origin + d.weg; $("abo-adresse").hidden = false; zeige(true); } catch (x) { scheitert(x); }
+    };
+    $("abo-weg").onclick = async () => { try { await api("kalenderabo", undefined, "DELETE"); $("abo-adresse").hidden = true; zeige(false); } catch (x) { scheitert(x); } };
+  }
+
+  // Verschlüsselung
+  const gruppen = (f) => f.replace(/(.{4})(?=.)/g, "$1 ");
+  let zuSichern = 0;
+  async function ladePGP() {
+    const [l, d] = await Promise.all([api("pgp"), api("ordner")]);
+    $("pgpliste").replaceChildren(...l.map((s) => el("div", { class: "eintrag" },
+      el("div", {}, el("strong", {}, s.adressen.join(", ") || s.name || "ohne Adresse"), el("small", { class: s.abgelaufen ? "schlecht" : "" }, s.eigen ? "eigener Schlüssel" : s.abgelaufen ? "abgelaufen oder widerrufen" : s.geprueft ? "Fingerabdruck verglichen" : "Fingerabdruck noch nicht verglichen"),
+        el("small", { class: "fingerabdruck" }, gruppen(s.fingerabdruck))),
+      s.eigen ? null : el("button", { type: "button", class: "klein", title: "Am Telefon oder persönlich vergleichen, nicht per Mail", onclick: async () => {
+        if (!s.geprueft && !confirm("Stimmt dieser Fingerabdruck mit dem überein, den dir die Person am Telefon oder persönlich genannt hat?\n\n" + gruppen(s.fingerabdruck))) return;
+        try { await api("pgp/" + s.id + "/geprueft", { geprueft: !s.geprueft }); await ladePGP(); } catch (e) { scheitert(e); }
+      } }, s.geprueft ? "Vergleich zurücknehmen" : "Verglichen"),
+      el("a", { class: "knopf klein", href: "/api/pgp/" + s.id + "/oeffentlich", download: "", title: "Zum Weitergeben" }, "Öffentlicher Teil"),
+      s.eigen ? el("button", { type: "button", class: "klein", onclick: () => { zuSichern = s.id; $("p-sichern").reset(); $("p-dialog").showModal(); } }, "Sichern") : null,
+      el("button", { type: "button", class: "klein gefahr", onclick: async () => {
+        if (!confirm(s.eigen ? "Deinen geheimen Schlüssel löschen? Ohne Sicherung sind alle damit verschlüsselten Mails für immer unlesbar." : "Schlüssel von " + s.adressen.join(", ") + " löschen?")) return;
+        try { await api("pgp/" + s.id, undefined, "DELETE"); await ladePGP(); } catch (e) { scheitert(e); }
+      } }, "Löschen"))));
+    const da = new Set(l.filter((s) => s.eigen && !s.abgelaufen).flatMap((s) => s.adressen));
+    const frei = d.konten.flatMap((k) => k.absender).filter((a) => !da.has(a.toLowerCase()));
+    $("p-adresse").replaceChildren(...frei.map((a) => el("option", {}, a)));
+    $("p-neu").disabled = !frei.length;
+  }
+  $("p-neu").onclick = async () => { try { await api("pgp/neu", { adresse: $("p-adresse").value }); $("p-stand").textContent = "Schlüssel angelegt. Jetzt am besten sichern."; await ladePGP(); } catch (e) { scheitert(e); } };
+  $("p-datei").onchange = async (e) => { const f = e.target.files[0]; if (f) $("p-text").value = await f.text(); e.target.value = ""; };
+  $("p-einlesen").onclick = async () => {
+    try {
+      const d = await api("pgp/einlesen", { text: $("p-text").value, kennwort: $("p-kennwort").value });
+      $("p-text").value = $("p-kennwort").value = "";
+      $("p-stand").textContent = "Eingelesen: " + d.namen.join("; ");
+      await ladePGP();
+    } catch (e) { $("p-stand").textContent = e.message; }
+  };
+  $("p-zu").onclick = () => $("p-dialog").close();
+  $("p-sichern").onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const d = await api("pgp/" + zuSichern + "/geheim", { kennwort: $("p-neukennwort").value });
+      const a = el("a", { href: URL.createObjectURL(new Blob([d.text])), download: "geheimer-schluessel.asc" });
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      $("p-dialog").close();
+    } catch (x) { scheitert(x); }
+    $("p-sichern").reset();
+  };
+
+  const alles = () => Promise.all([ladePGP(), ladeKonten(), ladeRegeln(), ladeZugaenge()]).catch(scheitert);
   alles();
   new EventSource("/api/ereignisse").onmessage = () => { ladeKonten().catch(() => {}); };
 })();

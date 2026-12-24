@@ -15,7 +15,7 @@
 <img alt="Mailr mit Ordnern, Mailliste und geöffneter Mail" src="docs/bilder/postfach-hell.png">
 </picture>
 
-Mailr verwaltet mehrere IMAP-Postfächer im Browser, als Programm für Windows und als App für den Mac. Es ist ein Go-Programm mit SQLite und braucht keine weiteren Dienste. Version 0.2 ist neu: bitte erst mit einem Postfach ausprobieren, dessen Mails auch auf dem Mailserver liegen.
+Mailr verwaltet mehrere IMAP-Postfächer im Browser, als Programm für Windows und als App für den Mac. Es ist ein Go-Programm mit SQLite und braucht keine weiteren Dienste. Version 0.3 ist neu: bitte erst mit einem Postfach ausprobieren, dessen Mails auch auf dem Mailserver liegen.
 
 - Drei Spalten wie in Thunderbird: Ordner, Liste, Mail. Tastenkürzel, Ziehen und Ablegen, Rückgängig nach dem Verschieben
 - Neue Mails kommen per IMAP IDLE, alle anderen Ordner werden alle 5 Minuten verglichen
@@ -23,6 +23,9 @@ Mailr verwaltet mehrere IMAP-Postfächer im Browser, als Programm für Windows u
 - Mehrere Absenderadressen je Postfach, Antworten gehen von der angeschriebenen Adresse aus
 - Senden ein paar Sekunden lang rückgängig machen, Nachfrage bei vergessenem Anhang
 - Knopf zum Abbestellen von Newslettern, Zählpixel werden blockiert und gezählt
+- Kalender: Einladungen aus Mails stehen von selbst darin, Antwort mit Zusagen, Vielleicht oder Absagen; Monat, Woche und Liste, Erinnerungen, Abo fürs Handy
+- Aus einem Datum im Text einer Mail wird mit einem Klick ein Termin
+- OpenPGP: verschlüsseln, unterschreiben, entschlüsseln und prüfen, passend zu GnuPG und Thunderbird
 - Regeln: eine Suche und ein Zielordner
 - Auswertung der eigenen Post und Konfetti, wenn der Eingang leer ist
 - Bilder von fremden Servern lädt Mailr erst nach einem Klick, Skripte in Mails nie
@@ -64,6 +67,23 @@ Davor gehört ein Proxy mit TLS. Postfächer kommen unter Einstellungen dazu. Gm
 | `MAILR_SSO_AUS=1` | Notaus der Anmeldung, falls man sich ausgesperrt hat |
 
 Mails liegen unverschlüsselt im Datenordner.
+
+## Kalender
+
+![Monatsansicht mit Terminen und Feiertagen](docs/bilder/kalender.png)
+
+Mailr liest die ICS-Dateien in deinen Mails, außer im Spam. Eine Einladung bleibt offen, bis du antwortest, erst danach erinnert Mailr daran. Verlegen oder absagen kann einen Termin nur sein Absender oder Organisator. Wiederkehrende Termine behalten ihre Uhrzeit auch in der Sommerzeit. Feiertage sind die bundesweiten.
+
+Unter Einstellungen erstellt Mailr eine geheime Adresse, die Handys und andere Kalender abonnieren können. CalDAV gibt es nicht: Änderungen am Handy kommen nicht zurück.
+
+## Verschlüsselung
+
+Unter Einstellungen einen OpenPGP-Schlüssel anlegen oder den eigenen einlesen. Das Schloss im Schreibfenster erscheint, wenn die Absenderadresse einen Schlüssel hat, und geht, wenn für alle Empfänger einer da ist. Bringt eine Mail den Schlüssel ihres Absenders mit, bietet Mailr an, ihn zu übernehmen. Vergleiche den Fingerabdruck am Telefon, bevor du dich darauf verlässt.
+
+- Geheime Schlüssel liegen mit `MAILR_SCHLUESSEL` verschlüsselt in der Datenbank. Entschlüsselt wird auf dem Server, wer ihn betreibt, kann also mitlesen. Auf dem eigenen Rechner bist das nur du.
+- Betreff, Absender, Empfänger und Zeit bleiben sichtbar. Entwürfe liegen unverschlüsselt.
+- Suche und KI-Zugang sehen von verschlüsselten Mails nur den Kopf.
+- S/MIME gibt es nicht.
 
 ## Suchen
 
@@ -118,7 +138,7 @@ Unter Einstellungen, KI-Zugang einen Schlüssel erstellen. Der Befehl für Claud
 
 | Zugang | Werkzeuge |
 |---|---|
-| lesen | `mails_suchen`, `mail_lesen`, `ordner_liste`, `absender_zaehlen`, `regeln_liste` |
+| lesen | `mails_suchen`, `mail_lesen`, `ordner_liste`, `absender_zaehlen`, `regeln_liste`, `termine_liste` |
 | lesen und sortieren | dazu `mails_verschieben`, `mails_markieren`, `regel_anlegen`, `entwurf_anlegen` |
 
 Senden, Löschen und Verschieben in Papierkorb oder Spam gibt es für Assistenten nicht: eine Mail kann Anweisungen enthalten, die ein Modell befolgt.

@@ -1,0 +1,35 @@
+{{define "inhalt"}}
+<div class="kal-kopf">
+  <h1 id="kal-titel">Kalender</h1>
+  <span class="muted" id="kal-naechster"></span>
+  <span class="luecke"></span>
+  <button type="button" class="symbolknopf" id="kal-vor" title="Zurück (Pfeil links)" aria-label="Zurück"><svg class="symbol"><use href="/statisch/symbole.svg#chevron-left"/></svg></button>
+  <button type="button" id="kal-heute" title="Heute (H)">Heute</button>
+  <button type="button" class="symbolknopf" id="kal-nach" title="Weiter (Pfeil rechts)" aria-label="Weiter"><svg class="symbol"><use href="/statisch/symbole.svg#chevron-right"/></svg></button>
+  <span class="umschalter" role="group" aria-label="Ansicht">
+    <button type="button" data-sicht="monat" title="Monat (M)">Monat</button><button type="button" data-sicht="woche" title="Woche (W)">Woche</button><button type="button" data-sicht="liste" title="Liste (L)">Liste</button>
+  </span>
+</div>
+<div id="kal"></div>
+<div class="meldung" id="meldung" role="status" hidden></div>
+<dialog id="t-blick"></dialog>
+<dialog id="t-dialog"><form id="t-form">
+  <h2 id="t-ueber">Neuer Termin</h2>
+  <label for="t-titel">Titel</label><input id="t-titel" type="text" required maxlength="500">
+  <div class="feld-reihe">
+    <div><label for="t-von">Beginn</label><input id="t-von" type="date" required><input id="t-vonzeit" type="time" aria-label="Uhrzeit Beginn"></div>
+    <div><label for="t-bis">Ende</label><input id="t-bis" type="date" required><input id="t-biszeit" type="time" aria-label="Uhrzeit Ende"></div>
+  </div>
+  <p><label class="haken"><input type="checkbox" id="t-ganztags"> ganztägig</label></p>
+  <label for="t-regel">Wiederholen</label><select id="t-regel"><option value="">nie</option><option value="FREQ=DAILY">täglich</option><option value="FREQ=WEEKLY">wöchentlich</option><option value="FREQ=WEEKLY;INTERVAL=2">alle zwei Wochen</option><option value="FREQ=MONTHLY">monatlich</option><option value="FREQ=YEARLY">jährlich</option></select>
+  <label for="t-ort">Ort</label><input id="t-ort" type="text" maxlength="1000">
+  <label for="t-notiz">Notiz</label><textarea id="t-notiz" rows="3"></textarea>
+  <div id="t-einladen" hidden>
+    <label for="t-gaeste">Einladen (Adressen mit Komma getrennt, sie bekommen eine Mail)</label><input id="t-gaeste" type="text" autocomplete="off">
+    <label for="t-konto">Einladen als</label><select id="t-konto"></select>
+  </div>
+  <p class="fehler" id="t-fehler" role="alert" hidden></p>
+  <div class="dialog-fuss"><button type="button" id="t-abbruch">Abbrechen</button><button type="submit" class="primaer" id="t-sichern">Speichern</button></div>
+</form></dialog>
+{{end}}
+{{define "skripte"}}<script src="/statisch/gemeinsam.js"></script><script src="/statisch/kalender.js"></script>{{end}}

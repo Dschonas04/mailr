@@ -33,6 +33,12 @@ type Brief struct {
 	// WeiterAnhaenge sind die Teile der weitergeleiteten Mail, die mitgehen.
 	WeiterAnhaenge []int     `json:"weiterAnhaenge,omitempty"`
 	Dateien        []Beilage `json:"-"`
+	// Verschluesselt mit OpenPGP, dann immer auch unterschrieben.
+	Verschluesselt bool `json:"verschluesselt,omitempty"`
+	Unterschrieben bool `json:"unterschrieben,omitempty"`
+	// Kalender ist eine Einladung, Antwort oder Absage, Methode ihre Art.
+	Kalender string `json:"-"`
+	Methode  string `json:"-"`
 }
 
 type Beilage struct {
@@ -90,6 +96,31 @@ func (b Brief) baue(k Konto, bezug *Nachricht) (roh []byte, empfaenger []string,
 		}
 		return w.Close()
 	}
+	if b.Kalender != "" {
+		// Als zweite Fassung des Textes erkennen Outlook und Gmail die Einladung.
+		iw, err := gomail.CreateInlineWriter(&aus, h)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, t := range []struct {
+			typ, inhalt string
+			param       map[string]string
+		}{{"text/plain", text, map[string]string{"charset": "utf-8"}}, {"text/calendar", b.Kalender, map[string]string{"charset": "utf-8", "method": b.Methode}}} {
+			var th gomail.InlineHeader
+			th.SetContentType(t.typ, t.param)
+			w, err := iw.CreatePart(th)
+			if err != nil {
+				return nil, nil, err
+			}
+			if err := schreibe(w, []byte(t.inhalt)); err != nil {
+				return nil, nil, err
+			}
+		}
+		if err := iw.Close(); err != nil {
+			return nil, nil, err
+		}
+		return aus.Bytes(), empfaenger, nil
+	}
 	if len(b.Dateien) == 0 {
 		h.SetContentType("text/plain", map[string]string{"charset": "utf-8"})
 		w, err := gomail.CreateSingleInlineWriter(&aus, h)
@@ -127,7 +158,10 @@ func (b Brief) baue(k Konto, bezug *Nachricht) (roh []byte, empfaenger []string,
 			return nil, nil, err
 		}
 	}
-	return aus.Bytes(), empfaenger, mw.Close()
+	if err := mw.Close(); err != nil {
+		return nil, nil, err
+	}
+	return aus.Bytes(), empfaenger, nil
 }
 
 func smtpVerbinde(ctx context.Context, k Konto) (*smtp.Client, error) {

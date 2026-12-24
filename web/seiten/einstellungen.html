@@ -48,6 +48,40 @@
     <button type="submit">Regel anlegen</button>
   </form>
 </section>
+<section id="kalender">
+  <h2>Kalender</h2>
+  <p class="muted">Termine aus Mails landen von selbst im Kalender, außer aus Spam. Einladungen gelten als offen, bis du antwortest.</p>
+  <div class="karte">
+    <div class="feld-reihe"><div><label for="x-erinnern">Erinnern, solange Mailr offen ist</label><select id="x-erinnern"><option value="0">nie</option><option value="5">5 Minuten vorher</option><option value="10">10 Minuten vorher</option><option value="30">30 Minuten vorher</option><option value="60">1 Stunde vorher</option></select></div></div>
+    <p id="x-melden" hidden><button type="button" class="klein">Meldungen des Browsers erlauben</button> <span class="muted klein">Sonst erscheint die Erinnerung nur im Fenster von Mailr.</span></p>
+    <p><label class="knopf">Kalenderdatei einlesen (.ics)<input type="file" id="kal-datei" accept=".ics,text/calendar" hidden></label> <a class="knopf" href="/api/termine/kalender.ics" download>Alles herunterladen</a></p>
+    <p id="kal-stand" class="muted klein" role="status"></p>
+    {{if not .Lokal}}<h3>Auf dem Handy ansehen</h3>
+    <p class="muted">Eine geheime Adresse, die iPhone, Android und andere Kalender abonnieren können. Wer sie kennt, sieht alle Termine. Sie ruht, wenn du dich 30 Tage nicht in Mailr anmeldest.</p>
+    <p><button type="button" id="abo-neu">Adresse erstellen</button> <button type="button" class="gefahr" id="abo-weg" hidden>Abschalten</button></p>
+    <pre class="code" id="abo-adresse" hidden></pre>{{end}}
+  </div>
+</section>
+<section id="pgp">
+  <h2>Verschlüsselung (OpenPGP)</h2>
+  <p class="muted">Verschlüsselte Mails liest nur, wer den passenden Schlüssel hat, auch der Mailanbieter nicht. Beide Seiten brauchen OpenPGP, zum Beispiel Mailr, Thunderbird oder Proton. Absender, Empfänger, Zeit und Betreff bleiben sichtbar.</p>
+  <div id="pgpliste"></div>
+  <div class="karte">
+    <div class="feld-reihe"><div><label for="p-adresse">Eigener Schlüssel für</label><select id="p-adresse"></select></div></div>
+    <p><button type="button" id="p-neu">Schlüssel anlegen</button></p>
+    <details><summary>Vorhandenen Schlüssel einlesen</summary>
+      <label for="p-text">Schlüssel, öffentlich oder geheim</label><textarea id="p-text" rows="4" spellcheck="false" placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----"></textarea>
+      <p><label class="knopf klein">Aus Datei<input type="file" id="p-datei" accept=".asc,.gpg,.txt" hidden></label></p>
+      <label for="p-kennwort">Passwort des geheimen Schlüssels, falls er eines hat</label><input id="p-kennwort" type="password" autocomplete="off">
+      <p><button type="button" id="p-einlesen">Einlesen</button></p>
+    </details>
+    <p id="p-stand" class="muted klein" role="status"></p>
+    <p class="muted klein">Geheime Schlüssel liegen verschlüsselt neben den Postfach-Passwörtern{{if not .Lokal}} auf dem Mailr-Server. Wer den Server verwaltet, kann sie benutzen{{end}}. Sichere sie: ohne Schlüssel bleiben verschlüsselte Mails für immer zu. Entwürfe speichert Mailr unverschlüsselt, die Suche findet Verschlüsseltes nur am Kopf.</p>
+  </div>
+</section>
+<dialog id="p-dialog"><form id="p-sichern"><h2>Geheimen Schlüssel sichern</h2><p class="muted">Die Datei ist mit diesem Passwort geschützt. Sie lässt sich auch in Thunderbird einlesen.</p>
+  <label for="p-neukennwort">Passwort, mindestens 12 Zeichen</label><input id="p-neukennwort" type="password" minlength="12" required autocomplete="new-password">
+  <div class="dialog-fuss"><button type="button" id="p-zu">Abbrechen</button><button type="submit" class="primaer">Herunterladen</button></div></form></dialog>
 <section id="extras">
   <h2>Extras</h2>
   <p class="muted">Gilt für diesen Browser.</p>
@@ -58,7 +92,7 @@
 </section>
 <section id="zugaenge">
   <h2>KI-Zugang (MCP)</h2>
-  <p class="muted">Damit kann ein Assistent wie Claude deine Mails durchsuchen und auf Wunsch sortieren. Senden und Löschen kann er nicht. Was er liest, geht an den Anbieter des Assistenten.</p>
+  <p class="muted">Damit kann ein Assistent wie Claude deine Mails durchsuchen, den Kalender lesen und auf Wunsch Mails sortieren. Senden und Löschen kann er nicht. Was er liest, geht an den Anbieter des Assistenten.</p>
   <div id="zugangsliste"></div>
   <form class="karte" id="zugangform">
     <div class="feld-reihe"><div><label for="z-name">Name</label><input id="z-name" type="text" placeholder="Claude auf dem PC"></div></div>

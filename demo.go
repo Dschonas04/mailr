@@ -124,6 +124,7 @@ func (a *annahme) Logout() error { return nil }
 type beispiel struct {
 	ordner, von, betreff, text, html, anhang string
 	an, abmelden                             string // leer: die Demo-Adresse, kein Verteiler
+	termin                                   string // Einladung als ICS
 	vor                                      time.Duration
 	nr, auf                                  int
 	flags                                    []imap.Flag
@@ -157,7 +158,7 @@ func (b beispiel) roh() string {
 		kopf("Content-Transfer-Encoding", "base64")
 		s.WriteString("\r\n" + base64.StdEncoding.EncodeToString([]byte(inhalt)) + "\r\n")
 	}
-	if b.html == "" && b.anhang == "" {
+	if b.html == "" && b.anhang == "" && b.termin == "" {
 		teil("text/plain", b.text)
 		return s.String()
 	}
@@ -171,11 +172,23 @@ func (b beispiel) roh() string {
 		s.WriteString("--grenze\r\n")
 		teil("text/html", b.html)
 	}
+	if b.termin != "" {
+		s.WriteString("--grenze\r\n")
+		teil("text/calendar; method=REQUEST", b.termin)
+	}
 	if b.anhang != "" {
 		s.WriteString("--grenze\r\nContent-Disposition: attachment; filename=\"" + b.anhang + "\"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4 Beispiel\r\n")
 	}
 	s.WriteString("--grenze--\r\n")
 	return s.String()
+}
+
+// demoTermin beginnt in tage Tagen zur vollen Stunde.
+func demoTermin(uid, titel, ort string, tage, stunde, dauer int, regel string) string {
+	j := time.Now()
+	b := time.Date(j.Year(), j.Month(), j.Day()+tage, stunde, 0, 0, 0, time.Local)
+	return schreibICS("REQUEST", []Termin{{UID: uid + "@example.com", Titel: titel, Ort: ort, Beginn: b.Unix(), Ende: b.Add(time.Duration(dauer) * time.Hour).Unix(), Regel: regel, Zone: "Europe/Berlin",
+		Organisator: Teilnehmer{Name: "Tobias Lang", Adresse: "tobias@example.com"}, Gaeste: []Teilnehmer{{Name: "Ada Beispiel", Adresse: demoAdresse}, {Name: "Mira Sommer", Adresse: "mira@example.com", Stand: "ja"}}}})
 }
 
 func beispiele() []beispiel {
@@ -188,6 +201,10 @@ func beispiele() []beispiel {
 			text: "Hallo Mira,\n\n9 Uhr passt. Ich kümmere mich um die Brote.\n\nAda"},
 		{ordner: "INBOX", nr: 3, auf: 1, vor: 5 * time.Minute, von: "Mira Sommer <mira@example.com>", betreff: "Re: Wanderung am Sonntag",
 			text: "Sehr gut. Die Strecke ist 14 km lang, feste Schuhe nicht vergessen."},
+		{ordner: "INBOX", nr: 14, vor: 50 * time.Minute, von: "Tobias Lang <tobias@example.com>", betreff: "Einladung: Planung Vereinsfest", termin: demoTermin("fest", "Planung Vereinsfest", "Vereinsheim, Lindenweg 4", 5, 18, 2, ""),
+			text: "Hallo Ada,\n\nwir verteilen die Aufgaben fürs Fest. Hast du Zeit?\n\nTobias"},
+		{ordner: "INBOX", nr: 15, vor: 7 * tag, von: "Chor am Markt <chor@example.com>", betreff: "Proben im neuen Jahr", flags: gelesen, termin: demoTermin("chor", "Chorprobe", "Gemeindesaal", -7, 19, 2, "FREQ=WEEKLY"),
+			text: "Liebe alle,\n\ndie Proben finden wieder jede Woche statt, der Termin hängt an."},
 		{ordner: "INBOX", nr: 4, vor: 3 * std, von: "Technikladen <bestellung@shop.example>", betreff: "Bestellung 4711 erhalten: Monitor 27 Zoll", anhang: "Rechnung-4711.pdf",
 			text: "Vielen Dank für Ihre Bestellung.\n\n1x Gaming-Monitor 27 Zoll, höhenverstellbar\t219,00 €\nVersand\t4,90 €\n\nDie Rechnung liegt als PDF bei.",
 			html: `<div style="font-family:sans-serif"><h2>Vielen Dank für Ihre Bestellung</h2><table border="1" cellpadding="8" style="border-collapse:collapse"><tr><th>Artikel</th><th>Preis</th></tr><tr><td>1x Gaming-Monitor 27 Zoll, höhenverstellbar</td><td>219,00 €</td></tr><tr><td>Versand</td><td>4,90 €</td></tr></table><p>Die Rechnung liegt als PDF bei.</p><img src="https://shop.example/logo.png" alt="Technikladen"><script>alert(1)</script></div>`},

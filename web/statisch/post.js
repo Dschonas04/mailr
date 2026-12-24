@@ -234,6 +234,9 @@
       el("a", { class: "beilage", href: "/api/mail/" + m.id + "/anhang/" + a.nr, download: a.name }, symbol("paperclip"), a.name, el("span", { class: "muted klein" }, groesse(a.groesse))))));
     if (d.abmelden) teile.push(el("div", { class: "bilderleiste" }, symbol("mail"), "Diese Mail kommt über einen Verteiler.",
       el("button", { type: "button", class: "klein", title: d.abmelden, onclick: () => bestelleAb(d) }, "Abbestellen")));
+    teile.push(...zeichnePGP(d));
+    teile.push(...(d.termine || []).map((t) => zeichneTermin(d, t)));
+    if (d.erkannt) teile.push(zeichneErkannt(d));
     if (d.html) {
       const rahmen = el("iframe", { sandbox: "allow-popups allow-popups-to-escape-sandbox", referrerpolicy: "no-referrer", title: "Inhalt der Mail", src: "/api/mail/" + m.id + "/html" });
       if (d.fremd) {
@@ -246,6 +249,59 @@
     if (d.gespraech.length > 1) teile.push(el("div", { class: "gespraech", "aria-label": "Gespräch" }, ...d.gespraech.map((g) =>
       el("button", { type: "button", class: g.id === m.id ? "aktiv" : "", onclick: () => oeffne(g.id) }, el("span", {}, g.absender), el("span", { class: "muted" }, g.text), el("span", { class: "muted" }, wann(g.datum))))));
     lesen.replaceChildren(...teile);
+  }
+  function zeichnePGP(d) {
+    const p = d.pgp, aus = [];
+    const zeile = (bild, text, schlecht, ...mehr) => aus.push(el("div", { class: "bilderleiste" + (schlecht ? " schlecht" : "") }, symbol(bild), el("span", {}, text), ...mehr));
+    if (p && p.fehler) zeile("lock", p.fehler, true, /Einstellungen/.test(p.fehler) ? el("a", { class: "knopf klein", href: "/einstellungen#pgp" }, "Einstellungen") : null);
+    else if (p) {
+      const zu = p.verschluesselt ? "Verschlüsselt. " : "";
+      const titel = "Schlüssel " + p.schluessel;
+      const satz = { gut: "Unterschrift gültig" + (p.geprueft ? "." : ", der Fingerabdruck ist noch nicht verglichen."), fremd: "Die Unterschrift gehört nicht zur Adresse des Absenders!", falsch: "Die Unterschrift ist ungültig, die Mail wurde verändert oder beschädigt!",
+        unbekannt: "Unterschrieben, aber der Schlüssel fehlt hier.", "": p.verschluesselt ? "Nicht unterschrieben: der Absender ist nicht belegt." : "" }[p.unterschrift];
+      zeile(p.unterschrift === "gut" ? "shield-check" : p.verschluesselt ? "lock" : "shield-alert", zu + satz, ["fremd", "falsch"].includes(p.unterschrift), p.schluessel ? el("span", { class: "luecke", title: titel }) : null);
+    }
+    if (d.schluessel && d.schluessel.length) zeile("key-round", d.schluesselAnders ? "Diese Mail bringt einen anderen Schlüssel mit als den bekannten. Frag auf einem anderen Weg nach, bevor du ihn übernimmst." : "Diese Mail enthält den Schlüssel von " + d.adresse + ".", d.schluesselAnders,
+      el("button", { type: "button", class: "klein", title: d.schluessel.map((s) => s.fingerabdruck).join(", "), onclick: async () => {
+        if (d.schluesselAnders && !confirm("Den neuen Schlüssel trotzdem übernehmen?")) return;
+        try { await api("mail/" + d.mail.id + "/schluessel", {}); melde("Schlüssel übernommen, du kannst jetzt verschlüsselt antworten"); oeffne(d.mail.id); } catch (e) { scheitert(e); }
+      } }, "Schlüssel übernehmen"));
+    return aus;
+  }
+  const STAND = { ja: "Zugesagt", vielleicht: "Mit Vorbehalt", nein: "Abgesagt" };
+  function kalenderblatt(d) {
+    return el("div", { class: "blatt", "aria-hidden": "true" }, el("small", {}, d.toLocaleDateString("de-DE", { month: "short" })), el("strong", {}, String(d.getDate())), el("small", {}, d.toLocaleDateString("de-DE", { weekday: "short" })));
+  }
+  function zeichneTermin(d, t) {
+    const mach = async (tun, text) => {
+      try { await tun(); melde(text); const n = await api("mail/" + d.mail.id); if (offen === d.mail.id) { gelesenes = n; zeichneMailOffen(n); } } catch (e) { scheitert(e); }
+    };
+    const wer = t.organisator.name || t.organisator.adresse, tag = alsTag(t.beginn, t.ganztags);
+    const zeilen = [el("strong", {}, t.titel || "(ohne Titel)")];
+    if (t.beginn) zeilen.push(el("div", {}, zeitraum(t) + (t.regel ? ", wiederholt sich" : "")));
+    if (t.ort) zeilen.push(el("div", { class: "muted" }, ...textMitLinks(t.ort).slice(0, -1)));
+    const knoepfe = [];
+    if (t.methode === "REPLY") {
+      for (const g of t.gaeste || []) zeilen.push(el("div", {}, (g.name || g.adresse) + ": " + (STAND[g.stand] || "keine Antwort")));
+    } else {
+      if (wer) zeilen.push(el("div", { class: "muted" }, "Von " + wer + (t.gaeste && t.gaeste.length > 1 ? ", " + t.gaeste.length + " Eingeladene" : "")));
+      if (t.gleichzeitig.length) zeilen.push(el("div", { class: "warnung" }, "Überschneidet sich mit: " + t.gleichzeitig.join(", ")));
+      if (t.abgesagt || t.methode === "CANCEL") zeilen.push(el("div", { class: "warnung" }, "Der Termin ist abgesagt."));
+      else if (t.veraltet) zeilen.push(el("div", { class: "muted" }, "Im Kalender steht schon eine neuere Fassung."));
+      else if (!t.da) knoepfe.push(el("button", { type: "button", onclick: () => mach(() => api("mail/" + d.mail.id + "/termine", {}), "Im Kalender eingetragen") }, symbol("calendar"), "In den Kalender"));
+      else if (t.einladung) for (const [a, text] of [["ja", "Zusagen"], ["vielleicht", "Vielleicht"], ["nein", "Absagen"]]) {
+        knoepfe.push(el("button", { type: "button", class: t.antwort === a ? "primaer" : "", "aria-pressed": String(t.antwort === a), title: "Schickt eine Antwort an " + t.organisator.adresse,
+          onclick: () => mach(() => api("termine/" + t.id + "/antwort", { antwort: a }), "Antwort an " + wer + " verschickt") }, text));
+      }
+      if (t.da) knoepfe.push(el("a", { class: "klein", href: "/kalender#monat/" + tagText(tag) }, "Im Kalender zeigen"));
+    }
+    return el("div", { class: "terminkarte" + (t.abgesagt ? " abgesagt" : "") }, t.beginn ? kalenderblatt(tag) : null, el("div", { class: "was" }, ...zeilen, knoepfe.length ? el("div", { class: "knoepfe" }, ...knoepfe) : null));
+  }
+  function zeichneErkannt(d) {
+    const e = d.erkannt, tag = new Date(e.tag + "T00:00");
+    const p = new URLSearchParams({ titel: d.mail.betreff.replace(/^((re|aw|fwd|wg):\s*)+/i, ""), tag: e.tag, zeit: e.zeit, ort: e.ort || "", mail: d.kennung });
+    return el("div", { class: "bilderleiste" }, symbol("calendar"), "„" + e.text + "“: " + tag.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + (e.zeit ? ", " + e.zeit + " Uhr" : ""),
+      el("a", { class: "knopf klein", href: "/kalender#neu?" + p }, "Termin daraus machen"));
   }
   // Mailr ruft die Adresse nicht selbst auf: beim Abbestellen erfährt der
   // Absender, dass es die eigene Adresse gibt. Das soll man vorher wissen.
@@ -421,11 +477,36 @@
     gemerkt = id ? stand() : "";
     $("s-stand").textContent = "";
     zeichneBeilagen();
+    setzeSchutz(!!b.verschluesselt, !!b.unterschrieben);
+    pruefeSchloss();
     form.hidden = false;
     const f = b.an ? $("s-text") : $("s-an");
     f.focus();
     if (f === $("s-text")) f.setSelectionRange(0, 0), f.scrollTop = 0;
   }
+  // Schloss und Schild gibt es nur, wenn die gewählte Adresse einen Schlüssel hat.
+  let schloss = false, schild = false, fehlt = [], schlossUhr, schlossLauf = 0;
+  function setzeSchutz(zu, unterschrieben) {
+    schloss = zu; schild = unterschrieben;
+    for (const [id, an] of [["s-schloss", schloss], ["s-unterschreiben", schild || schloss]]) { $(id).classList.toggle("an", an); $(id).setAttribute("aria-pressed", String(an)); }
+    $("s-senden").textContent = schloss ? "Verschlüsselt senden" : "Senden";
+  }
+  async function pruefeSchloss() {
+    const nr = ++schlossLauf;
+    try {
+      const d = await api("pgp/fuer?" + new URLSearchParams({ von: gewaehlt().von, an: [$("s-an").value, $("s-cc").value].filter((x) => x.trim()).join(", ") }));
+      if (nr !== schlossLauf) return;
+      fehlt = d.fehlt;
+      $("s-schloss").hidden = $("s-unterschreiben").hidden = !d.eigen && !schloss;
+      $("s-schloss").title = fehlt.length ? "Verschlüsseln geht noch nicht, es fehlt der Schlüssel von " + fehlt.join(", ") : "Verschlüsseln (OpenPGP)";
+    } catch (e) { /* beim Senden wird noch einmal geprüft */ }
+  }
+  $("s-schloss").onclick = () => {
+    if (!schloss && fehlt.length) { scheitert(new Error("Es fehlt der Schlüssel von " + fehlt.join(", "))); return; }
+    if (schloss && brief.geheim && !confirm("Du antwortest auf eine verschlüsselte Mail, ihr Text steht als Zitat darunter. Wirklich offen senden?")) return;
+    setzeSchutz(!schloss, schild);
+  };
+  $("s-unterschreiben").onclick = () => { if (!schloss) setzeSchutz(false, !schild); };
   const gewaehlt = () => { const [id, von] = $("s-konto").value.split(" "); return { konto: Number(id), von }; };
   // An welche der eigenen Adressen ging die Mail? Von dort kommt auch die Antwort.
   function empfangenAls(m) {
@@ -439,6 +520,8 @@
   const nackt = (s) => (s.match(/<([^>]+)>/) || [0, s])[1].trim().toLowerCase();
   const vorn = (p, s) => new RegExp("^(" + p + "):", "i").test(s) ? s : p.split("|")[0] + ": " + s;
 
+  // Was verschlüsselt kam, geht verschlüsselt weiter.
+  const geheimnis = (d) => d.pgp && d.pgp.verschluesselt && !d.pgp.fehler ? { verschluesselt: true, geheim: true } : {};
   function antworte(d, alle) {
     const m = d.mail, ich = eigene();
     let an = d.antwortAn, cc = [];
@@ -448,17 +531,17 @@
       cc = [...adressen(m.an), ...adressen(m.cc)].filter((x) => !schon.has(nackt(x)) && schon.add(nackt(x)));
     }
     const zeit = new Date(m.datum * 1000).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
-    schreibe({ konto: m.konto, von: empfangenAls(m), an, cc: cc.join(", "), betreff: vorn("Re|Aw", m.betreff), antwort: m.id,
+    schreibe({ konto: m.konto, von: empfangenAls(m), an, cc: cc.join(", "), betreff: vorn("Re|Aw", m.betreff), antwort: m.id, ...geheimnis(d),
       text: signatur(kontoVon(m.konto)) + "\n\nAm " + zeit + " schrieb " + d.absender + ":\n" + d.text.trimEnd().split("\n").map((z) => ">" + (z.startsWith(">") ? "" : " ") + z).join("\n") }, "Antwort");
   }
   function leiteWeiter(d) {
     const m = d.mail;
-    schreibe({ konto: m.konto, von: empfangenAls(m), betreff: vorn("Fwd|Wg", m.betreff), weiter: m.id, weiterAnhaenge: d.anhaenge.map((a) => a.nr), namen: d.anhaenge.map((a) => a.name),
+    schreibe({ konto: m.konto, von: empfangenAls(m), betreff: vorn("Fwd|Wg", m.betreff), weiter: m.id, ...geheimnis(d), weiterAnhaenge: d.anhaenge.map((a) => a.nr), namen: d.anhaenge.map((a) => a.name),
       text: signatur(kontoVon(m.konto)) + "\n\n---------- Weitergeleitete Nachricht ----------\nVon: " + m.von + "\nDatum: " + new Date(m.datum * 1000).toLocaleString("de-DE") +
         "\nBetreff: " + m.betreff + "\nAn: " + m.an + "\n\n" + d.text }, "Weiterleiten");
   }
   function lies() {
-    const b = { ...gewaehlt(), antwort: brief.antwort, weiter: brief.weiter, weiterAnhaenge: brief.weiterAnhaenge };
+    const b = { ...gewaehlt(), antwort: brief.antwort, weiter: brief.weiter, weiterAnhaenge: brief.weiterAnhaenge, verschluesselt: schloss, unterschrieben: schild };
     for (const f of ["an", "cc", "bcc", "betreff", "text"]) b[f] = $("s-" + f).value;
     return b;
   }
@@ -478,6 +561,7 @@
     clearTimeout(merkUhr);
     $("s-stand").textContent = "";
     merkUhr = setTimeout(merkeEntwurf, 1500);
+    if (["s-an", "s-cc", "s-konto"].includes(e.target.id)) { clearTimeout(schlossUhr); schlossUhr = setTimeout(pruefeSchloss, 400); }
     if (e.target.getAttribute("list") === "kontakte") kontakte(e.target);
   });
   async function kontakte(feld) {
@@ -532,7 +616,7 @@
     sendet = true;
     $("s-senden").disabled = true;
     await merkeEntwurf();
-    const p = { brief: { ...lies(), namen: brief.namen }, dateien, entwurf, titel: $("schreiben-titel").textContent };
+    const p = { brief: { ...lies(), namen: brief.namen, geheim: brief.geheim }, dateien, entwurf, titel: $("schreiben-titel").textContent };
     form.hidden = true; brief = null;
     sendet = false;
     $("s-senden").disabled = false;
@@ -544,7 +628,7 @@
       clearTimeout(p.uhr);
       melde("Wird gesendet", null, null, 60000);
       const f = new FormData();
-      const { namen, ...b } = p.brief;
+      const { namen, geheim, ...b } = p.brief;
       f.append("brief", JSON.stringify(b)); f.append("entwurf", p.entwurf);
       for (const d of p.dateien) f.append("datei", d);
       try { await api("senden", f); melde("Gesendet"); if (ort.art === "entwuerfe") zeigeEntwuerfe(); } catch (x) { zurueck(); scheitert(x); }
@@ -634,6 +718,12 @@
 
   function ortwechsel() {
     const h = location.hash.slice(1);
+    if (h.startsWith("mail/")) { // aus dem Kalender
+      history.replaceState(null, "", "/");
+      ort = { art: "eingaenge", ordner: 0 };
+      zeichneOrdner(); suche(); oeffne(Number(h.slice(5)));
+      return;
+    }
     const vorher = ort.art + ort.ordner;
     ort = h === "entwuerfe" ? { art: "entwuerfe", ordner: 0 } : h.startsWith("ordner/") ? { art: "ordner", ordner: Number(h.slice(7)) } : { art: "eingaenge", ordner: 0 };
     if (vorher !== ort.art + ort.ordner) { if (document.activeElement !== $("suche")) $("suche").value = ""; leer(); }

@@ -197,6 +197,10 @@ func (s *Speicher) loescheKonto(id uint32) error {
 	if err := s.loesche(ids); err != nil {
 		return err
 	}
+	// Selbst angelegte Termine bleiben, die aus der Post dieses Postfachs gehen mit.
+	if _, err = s.db.Exec("DELETE FROM termine WHERE konto=? AND inhalt->>'quelle'='mail'", id); err != nil {
+		return err
+	}
 	_, err = s.db.Exec("DELETE FROM konten WHERE id=?", id)
 	return err
 }

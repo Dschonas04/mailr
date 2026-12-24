@@ -1,5 +1,23 @@
 # Änderungen
 
+## 0.3.0: 24.12.2026
+
+Kalender:
+
+- Termine aus ICS-Anhängen landen von selbst im Kalender, auch aus Mails, die schon da waren. Spam trägt nichts ein, ändern und absagen darf einen Termin nur sein Absender
+- Einladungen in der Mail beantworten: Zusagen, Vielleicht, Absagen, mit Hinweis auf Überschneidungen
+- Monat, Woche und Liste mit Feiertagen, eigene Termine, Wiederholungen, Gäste einladen
+- Steht ein Datum im Text einer Mail, bietet Mailr an, daraus einen Termin zu machen
+- Erinnerung vor dem Termin, solange Mailr offen ist
+- ICS-Dateien einlesen und herunterladen, Kalender über eine geheime Adresse auf dem Handy abonnieren
+- KI-Zugang: `termine_liste`. Auch bestehende Schlüssel können damit den Kalender lesen
+
+Verschlüsselung mit OpenPGP:
+
+- Mails verschlüsseln, unterschreiben, entschlüsseln und prüfen (PGP/MIME, beim Lesen auch PGP im Text)
+- Schlüssel anlegen, einlesen, sichern, Fingerabdruck vergleichen, Schlüssel des Absenders aus der Mail übernehmen
+- Verschlüsseltes bleibt in Suchindex und KI-Zugang verschlossen, Bilder von fremden Servern lassen sich darin nicht laden
+
 ## 0.2.0: 24.12.2026
 
 - Mehrere Absenderadressen je Postfach: unter „Von“ wählbar, Antworten gehen von der Adresse aus, an die geschrieben wurde

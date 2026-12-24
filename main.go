@@ -30,7 +30,7 @@ func neueApp(ctx context.Context, sp *Speicher, s *sso.SSO, ki *KI) *App {
 	a.ab = neuerAbgleich(ctx, sp, a.ver)
 	a.ab.nachNeu = a.neueMails
 	s.KontoWeg = a.kontoWeg
-	s.Frei = []string{"/statisch/", "/healthz", "/mcp"} // MCP prüft eigene Schlüssel
+	s.Frei = []string{"/statisch/", "/healthz", "/mcp", "/abo/"} // MCP und Abo prüfen eigene Schlüssel
 	return a
 }
 
@@ -103,6 +103,7 @@ func main() {
 		a.ab.Starte(k)
 	}
 	go sp.laufend(ctx)
+	go sp.termineNachtragen(ctx)
 
 	h := a.wege()
 	if *lokal {

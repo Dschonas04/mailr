@@ -162,3 +162,77 @@ details summary { cursor: pointer; margin-top: 12px; color: var(--muted); font-s
 .rang .wer { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rang .bahn { height: 8px; border-radius: 4px; background: var(--flaeche2); }
 .rang i { display: block; height: 100%; border-radius: 4px; background: var(--akzent); }
+
+/* Kalender */
+.terminkarte { display: flex; gap: 14px; margin: 0 18px 12px; padding: 12px; border: 1px solid var(--rand); border-radius: var(--radius); background: var(--flaeche2); font-size: 13px; }
+.terminkarte .was { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.terminkarte .was > strong { font-size: 14px; }
+.terminkarte.abgesagt .was > strong { text-decoration: line-through; }
+.blatt { width: 52px; flex: none; align-self: flex-start; text-align: center; border: 1px solid var(--rand2); border-radius: var(--radius2); background: var(--flaeche); overflow: hidden; }
+.blatt small { display: block; font-size: 11px; color: var(--muted); }
+.blatt small:first-child { background: var(--akzent); color: var(--akzent-text); }
+.blatt strong { display: block; font-size: 20px; line-height: 1.3; }
+.knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.warnung { color: var(--schlecht); }
+.bilderleiste .knopf { margin-left: auto; white-space: nowrap; }
+.erinnerung { position: fixed; z-index: 80; }
+
+main:has(#kal) { max-width: none; display: flex; flex-direction: column; height: 100%; padding: 14px 18px; }
+.kal-kopf { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.kal-kopf h1 { margin: 0 8px 0 0; font-size: 20px; }
+.kal-kopf .luecke { flex: 1; }
+.umschalter { display: inline-flex; }
+.umschalter button { border-radius: 0; margin-left: -1px; }
+.umschalter button:first-child { border-radius: var(--radius2) 0 0 var(--radius2); }
+.umschalter button:last-child { border-radius: 0 var(--radius2) var(--radius2) 0; }
+.umschalter .aktiv { background: var(--akzent); color: var(--akzent-text); }
+#kal { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--rand); border-radius: var(--radius); background: var(--flaeche); }
+.wochentag { padding: 4px 8px; font-size: 12px; color: var(--muted); }
+.feier { color: var(--schlecht); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.monat { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: auto repeat(6, minmax(96px, 1fr)); min-height: 100%; }
+.tag { border-top: 1px solid var(--rand); border-left: 1px solid var(--rand); padding: 3px 4px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tag:nth-child(7n+1) { border-left: none; }
+.tag:hover { background: var(--flaeche2); }
+.tag.fremd { opacity: .5; }
+.tag .nummer { display: flex; justify-content: flex-end; align-items: center; gap: 6px; font-size: 12px; min-height: 22px; }
+.tag .nummer small { font-size: 11px; } .tag .nummer .muted { margin-right: auto; }
+.tag.frei .nummer > span { color: var(--schlecht); }
+.tag.heute .nummer > span, .wochentag.heute span { background: var(--akzent); color: var(--akzent-text); border-radius: 99px; padding: 1px 7px; }
+.termin { display: block; width: 100%; min-height: 0; padding: 1px 6px; font-size: 12px; line-height: 1.5; text-align: left; border: 1px solid transparent; border-left: 3px solid var(--akzent); border-radius: 4px; background: var(--hover); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.termin time { color: var(--muted); margin-right: 5px; font-variant-numeric: tabular-nums; }
+.termin.ganz { background: var(--akzent); color: var(--akzent-text); }
+.termin.offen { background: none; border: 1px dashed var(--rand2); border-left: 3px dashed var(--akzent); color: var(--text); }
+.termin.nein, .termin.gestrichen { opacity: .55; text-decoration: line-through; }
+.mehr { border: none; background: none; min-height: 0; padding: 0 6px; font-size: 11px; color: var(--muted); justify-content: flex-start; }
+.woche { height: 100%; overflow: auto; }
+.wochenkopf, .wochenleib { display: grid; grid-template-columns: 52px repeat(7, minmax(90px, 1fr)); }
+.wochenkopf { position: sticky; top: 0; z-index: 2; background: var(--flaeche); border-bottom: 1px solid var(--rand); }
+.wochenkopf > .muted { padding: 4px 6px; font-size: 11px; }
+.wochenkopf .ganztags { padding: 0 2px 3px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stunden small { display: block; font-size: 11px; color: var(--muted); text-align: right; padding-right: 6px; transform: translateY(-7px); }
+.spalte-tag { position: relative; height: 1056px; border-left: 1px solid var(--rand); background: repeating-linear-gradient(to bottom, var(--rand) 0 1px, transparent 1px 44px); }
+.spalte-tag .termin { position: absolute; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0; white-space: normal; }
+.spalte-tag .termin.offen { background: var(--flaeche); }
+.wochentag .feier { margin-left: 6px; }
+.jetzt { position: absolute; left: 0; right: 0; height: 2px; background: var(--schlecht); pointer-events: none; }
+.agenda { padding: 6px 16px 20px; }
+.agenda h2 { font-size: 14px; margin: 16px 0 6px; } .agenda h2 small { margin-left: 8px; font-weight: 400; }
+.listenzeile { display: grid; grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 6px 10px; margin-bottom: 4px; font-size: 13px; }
+#t-form input[type=time] { width: 100%; margin-top: 4px; padding: 5px 8px; font: inherit; color: var(--text); background: var(--flaeche); border: 1px solid var(--rand); border-radius: var(--radius2); }
+#t-form textarea { min-height: 0; }
+.notiz { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow-y: auto; font-size: 13px; }
+.gaeste { padding-left: 18px; font-size: 13px; }
+dialog .dialog-fuss { flex-wrap: wrap; }
+@media (max-width: 700px) {
+  main:has(#kal) { padding: 10px; }
+  .kal-kopf #kal-naechster { order: 9; width: 100%; font-size: 12px; }
+  .monat .termin time, .tag .feier, .tag .muted { display: none; }
+  .listenzeile { grid-template-columns: 96px minmax(0, 1fr); } .listenzeile .muted { display: none; }
+}
+
+/* Verschlüsselung */
+.bilderleiste.schlecht { color: var(--schlecht); border-color: var(--schlecht); }
+.fingerabdruck { font-family: ui-monospace, monospace; }
+.schreiben-fuss .symbolknopf { flex: none; }
+.schreiben-fuss .symbolknopf.an { background: var(--akzent); color: var(--akzent-text); }
+.eintrag { flex-wrap: wrap; } .eintrag > div { min-width: 200px; }

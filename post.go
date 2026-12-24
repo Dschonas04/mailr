@@ -28,7 +28,7 @@ type App struct {
 }
 
 // kontoWeg läuft, wenn eine Person ihr Konto in Mailr verliert: ihre KI-Zugänge
-// enden sofort, Postfächer, Regeln und Entwürfe werden hier gelöscht.
+// enden sofort, Postfächer, Regeln, Entwürfe und Termine werden hier gelöscht.
 func (a *App) kontoWeg(_ context.Context, besitzer string) error {
 	if _, err := a.sp.db.Exec("DELETE FROM zugaenge WHERE besitzer=?", besitzer); err != nil {
 		return err
@@ -43,7 +43,7 @@ func (a *App) kontoWeg(_ context.Context, besitzer string) error {
 			return err
 		}
 	}
-	for _, t := range []string{"regeln", "entwuerfe"} {
+	for _, t := range []string{"regeln", "entwuerfe", "termine", "kalenderabo", "pgp"} {
 		if _, err := a.sp.db.Exec("DELETE FROM "+t+" WHERE besitzer=?", besitzer); err != nil {
 			return err
 		}
@@ -420,13 +420,9 @@ func (a *App) sende(ctx context.Context, besitzer string, b Brief) error {
 		bezug = &n
 	}
 	if b.Weiter != 0 && len(b.WeiterAnhaenge) > 0 {
-		m, err := a.sp.mail(besitzer, b.Weiter)
+		_, roh, _, err := a.lade(besitzer, b.Weiter)
 		if err != nil {
 			return errors.New("Die weitergeleitete Mail gibt es nicht mehr")
-		}
-		roh, err := a.sp.hole(m.hash)
-		if err != nil {
-			return err
 		}
 		for _, nr := range b.WeiterAnhaenge {
 			if an, inhalt, ok := holeAnhang(roh, nr); ok {
@@ -437,6 +433,18 @@ func (a *App) sende(ctx context.Context, besitzer string, b Brief) error {
 	roh, an, err := b.baue(k, bezug)
 	if err != nil {
 		return err
+	}
+	if b.Verschluesselt || b.Unterschrieben {
+		if b.Verschluesselt && strings.TrimSpace(b.Bcc) != "" {
+			return errors.New("Bcc geht mit Verschlüsselung nicht: an den Schlüsseln wäre zu sehen, wer mitliest")
+		}
+		l, err := a.sp.schluessel(besitzer)
+		if err != nil {
+			return err
+		}
+		if roh, err = schuetze(roh, l, k.Adresse, an, b.Verschluesselt); err != nil {
+			return err
+		}
 	}
 	if err := versende(ctx, k, roh, an); err != nil {
 		return err

@@ -152,8 +152,8 @@ func TestZahlen(t *testing.T) {
 	if c := p.ruf("GET", "/api/zahlen", nil, &z); c != 200 {
 		t.Fatal(c)
 	}
-	// 13 Beispiele: eines im Spam, eines gesendet
-	if z.Empfangen != 11 || z.Gesendet != 1 || z.Ungelesen != 5 || z.Groesse == 0 {
+	// 15 Beispiele: eines im Spam, eines gesendet
+	if z.Empfangen != 13 || z.Gesendet != 1 || z.Ungelesen != 6 || z.Groesse == 0 {
 		t.Errorf("%+v", z)
 	}
 	if z.Absender[0].Adresse != "mira@example.com" || z.Absender[0].Anzahl != 2 || z.Empfaenger[0].Name != "Mira Sommer" {
@@ -169,7 +169,7 @@ func TestZahlen(t *testing.T) {
 	for _, n := range z.Tage {
 		tage += n
 	}
-	if stunden != 11 || tage != 11 {
+	if stunden != 13 || tage != 13 {
 		t.Errorf("Verteilung: %d und %d", stunden, tage)
 	}
 	if p.ruf("GET", "/api/zahlen?jahr=1999", nil, &z); z.Empfangen != 0 || len(z.Jahre) == 0 {

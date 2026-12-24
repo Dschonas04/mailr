@@ -22,7 +22,7 @@ func TestSchnittstelleDerOberflaeche(t *testing.T) {
 		Entwuerfe int
 	}
 	p.ruf("GET", "/api/ordner", nil, &o)
-	if len(o.Konten) != 1 || len(o.Ordner) != 9 || o.Ordner[0].Rolle != Eingang || o.Ordner[0].Ungelesen != 5 {
+	if len(o.Konten) != 1 || len(o.Ordner) != 9 || o.Ordner[0].Rolle != Eingang || o.Ordner[0].Ungelesen != 6 {
 		t.Errorf("Ordner: %+v", o)
 	}
 

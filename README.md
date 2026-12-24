@@ -15,7 +15,7 @@
 <img alt="Mailr showing folders, message list and an open message" src="docs/bilder/postfach-hell.png">
 </picture>
 
-Mailr handles several IMAP mailboxes in the browser, as a Windows program and as a Mac app. It is one Go program with SQLite and needs no other services. **The interface is in German.** Version 0.2 is new: try it first with a mailbox whose messages also stay on the mail server.
+Mailr handles several IMAP mailboxes in the browser, as a Windows program and as a Mac app. It is one Go program with SQLite and needs no other services. **The interface is in German.** Version 0.3 is new: try it first with a mailbox whose messages also stay on the mail server.
 
 - Three panes as in Thunderbird: folders, list, message. Keyboard shortcuts, drag and drop, undo after moving
 - New mail arrives through IMAP IDLE, all other folders are compared every 5 minutes
@@ -23,6 +23,9 @@ Mailr handles several IMAP mailboxes in the browser, as a Windows program and as
 - Several sender addresses per mailbox; replies come from the address the mail was sent to
 - Undo sending for a few seconds, and a question if you mention an attachment but forgot it
 - Unsubscribe button for newsletters, tracking pixels are blocked and counted
+- Calendar: invitations in messages are added on their own, reply with yes, maybe or no; month, week and list, reminders, subscription for your phone
+- A date in the text of a message becomes an appointment with one click
+- OpenPGP: encrypt, sign, decrypt and verify, compatible with GnuPG and Thunderbird
 - Rules: a search and a target folder
 - A page with figures about your mail, and confetti once the inbox is empty
 - Images from other servers load only after a click, scripts in messages never run
@@ -63,6 +66,23 @@ Add mailboxes in the settings. Gmail and iCloud need an app password. Accounts t
 | `MAILR_SSO_AUS=1` | switches sign-in off if you have locked yourself out |
 
 Messages are stored unencrypted in the data folder.
+
+## Calendar
+
+![Month view with appointments and public holidays](docs/bilder/kalender.png)
+
+Mailr reads the ICS files in your messages, except those in spam. An invitation stays open until you answer it, and only then does it remind you. Only the sender or organiser of an appointment can move or cancel it. Repeating appointments keep their time across daylight saving. Public holidays are the nationwide German ones.
+
+Under settings, Mailr creates a secret address that phones and other calendars can subscribe to. There is no CalDAV: changes made on the phone do not come back.
+
+## Encryption
+
+Create an OpenPGP key under settings or import your own. The lock in the compose window appears once your sender address has a key, and works once there is a key for every recipient. Mailr offers to adopt a sender's key when a message brings one along. Compare the fingerprint by phone before you rely on it.
+
+- Private keys are stored encrypted with `MAILR_SCHLUESSEL`. Decryption happens on the server, so whoever runs it can read along. On your own computer that is only you.
+- Subject, sender, recipients and time stay visible. Drafts are stored unencrypted.
+- Search and assistants only see the header of encrypted messages.
+- S/MIME is not supported.
 
 ## Search
 
@@ -111,7 +131,7 @@ Create a key in the settings under "KI-Zugang". The command for Claude Code is s
 
 | Access | Tools |
 |---|---|
-| read | `mails_suchen`, `mail_lesen`, `ordner_liste`, `absender_zaehlen`, `regeln_liste` |
+| read | `mails_suchen`, `mail_lesen`, `ordner_liste`, `absender_zaehlen`, `regeln_liste`, `termine_liste` |
 | read and sort | also `mails_verschieben`, `mails_markieren`, `regel_anlegen`, `entwurf_anlegen` |
 
 Assistants cannot send, delete or move anything to trash or spam: a message may contain instructions that a model follows. What an assistant reads goes to its provider.
