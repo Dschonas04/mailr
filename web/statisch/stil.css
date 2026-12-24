@@ -138,3 +138,27 @@ details summary { cursor: pointer; margin-top: 12px; color: var(--muted); font-s
   .schreiben { inset: 0; width: 100%; height: 100%; border-radius: 0; }
   .zeile-mail .wahlfeld input { display: none; }
 }
+
+/* Konfetti */
+.konfetti { position: fixed; inset: 0; z-index: 70; overflow: hidden; pointer-events: none; }
+.konfetti i { position: absolute; top: -14px; width: 8px; height: 12px; border-radius: 2px; animation: konfetti 2s ease-in both; }
+@keyframes konfetti { to { transform: translateY(105vh) rotate(720deg); opacity: .7; } }
+
+/* In Zahlen */
+.leiste:has(> #jahr) { justify-content: space-between; }
+#jahr { width: auto; }
+.kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 14px 0; }
+.kachel { display: flex; flex-direction: column; padding: 12px 14px; border: 1px solid var(--rand); border-radius: var(--radius); background: var(--flaeche); }
+.kachel strong { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.zahlen-paar { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; margin-top: 18px; }
+.saeulen { margin: 0; }
+.saeulen figcaption { font-weight: 600; margin-bottom: 8px; }
+.saeulen .reihe { display: flex; gap: 3px; }
+.saeulen .reihe > div { flex: 1; min-width: 0; text-align: center; }
+.saeulen .platz { height: 120px; display: flex; align-items: flex-end; border-bottom: 1px solid var(--rand2); }
+.saeulen i { display: block; width: 100%; background: var(--akzent); border-radius: 3px 3px 0 0; }
+.saeulen small { display: block; min-height: 18px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.rang { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 4px 0; font-size: 13px; }
+.rang .wer { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rang .bahn { height: 8px; border-radius: 4px; background: var(--flaeche2); }
+.rang i { display: block; height: 100%; border-radius: 4px; background: var(--akzent); }

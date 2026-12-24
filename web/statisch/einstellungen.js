@@ -8,7 +8,7 @@
   async function ladeKonten() {
     konten = await api("konten");
     $("kontenliste").replaceChildren(...konten.map(({ konto, stand }) => el("div", { class: "eintrag" },
-      el("div", {}, el("strong", {}, konto.name), el("small", {}, konto.adresse + ", " + konto.imapHost),
+      el("div", {}, el("strong", {}, konto.name), el("small", {}, [konto.adresse, ...konto.weitere.split("\n").filter((x) => x.trim())].join(", ") + ", " + konto.imapHost),
         el("small", { class: stand.fehler ? "schlecht" : "" }, stand.fehler || stand.text)),
       el("button", { type: "button", class: "klein", onclick: () => zeige(konto) }, "Bearbeiten"),
       el("button", { type: "button", class: "klein gefahr", onclick: async () => {
@@ -107,6 +107,11 @@
     } catch (x) { scheitert(x); }
   };
   $("z-kopieren").onclick = () => navigator.clipboard.writeText($("z-befehl").textContent).then(() => { $("z-kopieren").textContent = "Kopiert"; }, scheitert);
+
+  $("x-rueckruf").value = vorliebe("rueckruf");
+  $("x-rueckruf").onchange = (e) => vorliebe("rueckruf", e.target.value);
+  $("x-konfetti").checked = vorliebe("konfetti") === "1";
+  $("x-konfetti").onchange = (e) => vorliebe("konfetti", e.target.checked ? "1" : "0");
 
   const alles = () => Promise.all([ladeKonten(), ladeRegeln(), ladeZugaenge()]).catch(scheitert);
   alles();

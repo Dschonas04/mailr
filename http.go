@@ -52,6 +52,8 @@ func (a *App) wege() http.Handler {
 
 	m.HandleFunc("GET /api/ordner", a.fuer(a.apiOrdner))
 	m.HandleFunc("GET /api/suche", a.fuer(a.apiSuche))
+	m.HandleFunc("GET /zahlen", a.fuer(seite("zahlen", "In Zahlen")))
+	m.HandleFunc("GET /api/zahlen", a.fuer(a.apiZahlen))
 	m.HandleFunc("GET /api/kontakte", a.fuer(a.apiKontakte))
 	m.HandleFunc("GET /api/ereignisse", a.fuer(a.apiEreignisse))
 	m.HandleFunc("GET /api/mail/{id}", a.fuer(a.apiMail))
@@ -152,15 +154,23 @@ func (a *App) apiOrdner(w http.ResponseWriter, _ *http.Request, b string) {
 		return
 	}
 	type konto struct {
-		ID       uint32  `json:"id"`
-		Name     string  `json:"name"`
-		Adresse  string  `json:"adresse"`
-		Signatur string  `json:"signatur"`
-		Stand    Zustand `json:"stand"`
+		ID       uint32 `json:"id"`
+		Name     string `json:"name"`
+		Adresse  string `json:"adresse"`
+		Signatur string `json:"signatur"`
+		// Absender sind alle Adressen, von denen aus man schreiben kann.
+		Absender []string `json:"absender"`
+		Stand    Zustand  `json:"stand"`
 	}
 	aus := []konto{}
 	for _, k := range konten {
-		aus = append(aus, konto{k.ID, k.Name, k.Adresse, k.Signatur, a.ab.Zustand(k.ID)})
+		absender := []string{k.Adresse}
+		if l, err := k.absender(); err == nil {
+			for _, x := range l[1:] {
+				absender = append(absender, x.Address)
+			}
+		}
+		aus = append(aus, konto{k.ID, k.Name, k.Adresse, k.Signatur, absender, a.ab.Zustand(k.ID)})
 	}
 	ordner, err := a.sp.ordner("k.besitzer=?", b)
 	if err != nil {
@@ -222,8 +232,9 @@ func (a *App) apiMail(w http.ResponseWriter, r *http.Request, b string) {
 	for _, x := range strang {
 		gespraech = append(gespraech, kurz{x.ID, x.Datum, anzeigename(x.Von), kuerze(strings.Join(strings.Fields(x.text[:min(len(x.text), 400)]), " "), 90)})
 	}
-	fremd := false
+	fremd, zaehlpixel := false, 0
 	if n.HTML != "" {
+		zaehlpixel = zaehlpixelIn(n.HTML)
 		_, fremd = saeubereHTML(n.HTML, func(string) string { return "" })
 	}
 	anhaenge := []Anhang{}
@@ -238,7 +249,7 @@ func (a *App) apiMail(w http.ResponseWriter, r *http.Request, b string) {
 		antwortAn = n.Von
 	}
 	gib(w, obj{"mail": m, "absender": anzeigename(m.Von), "adresse": adresse(m.Von), "text": n.Text, "html": n.HTML != "", "fremd": fremd,
-		"anhaenge": anhaenge, "gespraech": gespraech, "antwortAn": antwortAn}, nil)
+		"anhaenge": anhaenge, "gespraech": gespraech, "antwortAn": antwortAn, "abmelden": n.Abmelden, "zaehlpixel": zaehlpixel}, nil)
 }
 
 // apiHTML liefert das HTML einer Mail für den abgeschotteten Rahmen. Skripte

@@ -13,14 +13,14 @@
 
   // ---------- Meldungen ----------
   let uhr;
-  function melde(text, knopf, tun) {
+  function melde(text, knopf, tun, dauer) {
     const m = $("meldung");
     m.classList.remove("schlecht");
     m.replaceChildren(el("span", {}, text));
     if (knopf) m.append(el("button", { type: "button", onclick: () => { m.hidden = true; tun(); } }, knopf));
     m.hidden = false;
     clearTimeout(uhr);
-    uhr = setTimeout(() => { m.hidden = true; }, knopf ? 7000 : 3500);
+    uhr = setTimeout(() => { m.hidden = true; }, dauer || (knopf ? 7000 : 3500));
   }
   function scheitert(e) {
     if (e.name === "AbortError") return;
@@ -168,7 +168,7 @@
   function zeichneListe() {
     if (!mails.length) {
       const leer = !konten.length ? ["Noch kein Postfach", el("p", {}, el("a", { class: "knopf primaer", href: "/einstellungen" }, "Postfach hinzufügen"))]
-        : [zeile().replace("in:eingang", "").trim() ? "Nichts gefunden" : "Hier ist nichts"];
+        : [zeile().replace("in:eingang", "").trim() ? "Nichts gefunden" : ort.art === "eingaenge" ? "Alles erledigt" : "Hier ist nichts"];
       liste.replaceChildren(el("div", { class: "lesen-leer" }, ...leer));
     } else liste.replaceChildren(...mails.map(zeichneMail));
     zeichneAuswahl();
@@ -232,10 +232,12 @@
       k("code", "Quelltext", () => window.open("/api/mail/" + m.id + "/quelle", "_blank", "noopener"))), kopf];
     if (d.anhaenge.length) teile.push(el("div", { class: "beilagen" }, ...d.anhaenge.map((a) =>
       el("a", { class: "beilage", href: "/api/mail/" + m.id + "/anhang/" + a.nr, download: a.name }, symbol("paperclip"), a.name, el("span", { class: "muted klein" }, groesse(a.groesse))))));
+    if (d.abmelden) teile.push(el("div", { class: "bilderleiste" }, symbol("mail"), "Diese Mail kommt über einen Verteiler.",
+      el("button", { type: "button", class: "klein", title: d.abmelden, onclick: () => bestelleAb(d) }, "Abbestellen")));
     if (d.html) {
       const rahmen = el("iframe", { sandbox: "allow-popups allow-popups-to-escape-sandbox", referrerpolicy: "no-referrer", title: "Inhalt der Mail", src: "/api/mail/" + m.id + "/html" });
       if (d.fremd) {
-        const b = el("div", { class: "bilderleiste" }, symbol("image"), "Bilder von fremden Servern sind gesperrt. Beim Laden erfährt der Absender, dass du die Mail liest.",
+        const b = el("div", { class: "bilderleiste" }, symbol("image"), (d.zaehlpixel ? (d.zaehlpixel === 1 ? "1 Zählpixel" : d.zaehlpixel + " Zählpixel") + " blockiert. " : "") + "Bilder von fremden Servern sind gesperrt. Beim Laden erfährt der Absender, dass du die Mail liest.",
           el("button", { type: "button", class: "klein", onclick: () => { rahmen.src = "/api/mail/" + m.id + "/html?bilder=1"; b.remove(); } }, "Bilder laden"));
         teile.push(b);
       }
@@ -244,6 +246,16 @@
     if (d.gespraech.length > 1) teile.push(el("div", { class: "gespraech", "aria-label": "Gespräch" }, ...d.gespraech.map((g) =>
       el("button", { type: "button", class: g.id === m.id ? "aktiv" : "", onclick: () => oeffne(g.id) }, el("span", {}, g.absender), el("span", { class: "muted" }, g.text), el("span", { class: "muted" }, wann(g.datum))))));
     lesen.replaceChildren(...teile);
+  }
+  // Mailr ruft die Adresse nicht selbst auf: beim Abbestellen erfährt der
+  // Absender, dass es die eigene Adresse gibt. Das soll man vorher wissen.
+  function bestelleAb(d) {
+    const u = new URL(d.abmelden);
+    if (u.protocol === "mailto:") {
+      schreibe({ konto: d.mail.konto, von: empfangenAls(d.mail), an: decodeURIComponent(u.pathname), betreff: u.searchParams.get("subject") || "Abbestellen", text: u.searchParams.get("body") || "Bitte streichen Sie mich aus dem Verteiler." }, "Abbestellen");
+      return;
+    }
+    if (confirm("Die Seite zum Abbestellen auf " + u.host + " öffnen? Bei Spam besser nicht: der Absender sieht dann, dass die Adresse gelesen wird.")) window.open(u.href, "_blank", "noopener,noreferrer");
   }
   function leerUndZeichne() { leer(); zeichneAuswahl(); }
 
@@ -288,6 +300,22 @@
     for (const id of ids) { auswahl.delete(id); const z = $("m" + id); if (z) z.remove(); }
     if (warOffen) { if (naechste && matchMedia("(min-width: 901px)").matches) oeffne(naechste.id); else leer(); }
     if (!mails.length) zeichneListe(); else zeichneAuswahl();
+    if (!gesamt && ort.art === "eingaenge" && zeile() === "in:eingang") konfetti();
+  }
+  // Der Eingang ist leer geräumt: das darf man feiern.
+  function konfetti() {
+    if (vorliebe("konfetti") !== "1" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const farben = ["#e3b341", "#c2410c", "#2f855a", "#2b6cb0", "#97266d", "#6b46c1"];
+    const regen = el("div", { class: "konfetti", "aria-hidden": "true" }, ...Array.from({ length: 70 }, (_, i) => {
+      const s = el("i");
+      s.style.left = Math.random() * 100 + "%";
+      s.style.background = farben[i % farben.length];
+      s.style.animationDelay = Math.random() * 0.6 + "s";
+      s.style.animationDuration = 1.6 + Math.random() * 1.4 + "s";
+      return s;
+    }));
+    document.body.append(regen);
+    setTimeout(() => regen.remove(), 3800);
   }
   async function wegTun(ids, tun, text) {
     if (!ids.length) return;
@@ -384,8 +412,10 @@
     if (!form.hidden && brief) merkeEntwurf();
     brief = b; entwurf = id || 0; dateien = [];
     $("schreiben-titel").textContent = titel;
-    $("s-konto").replaceChildren(...konten.map((k) => el("option", { value: k.id }, k.adresse)));
-    $("s-konto").value = kontoVon(b.konto).id;
+    const mitName = konten.length > 1 && new Set(konten.map((k) => k.name)).size > 1;
+    $("s-konto").replaceChildren(...konten.flatMap((k) => k.absender.map((a) => el("option", { value: k.id + " " + a }, a + (mitName && k.name !== a ? " (" + k.name + ")" : "")))));
+    const k = kontoVon(b.konto);
+    $("s-konto").value = k.id + " " + (k.absender.find((a) => a === b.von) || k.adresse);
     for (const f of ["an", "cc", "bcc", "betreff", "text"]) $("s-" + f).value = b[f] || "";
     for (const z of form.querySelectorAll("[data-cc]")) z.hidden = !(b.cc || b.bcc);
     gemerkt = id ? stand() : "";
@@ -396,8 +426,14 @@
     f.focus();
     if (f === $("s-text")) f.setSelectionRange(0, 0), f.scrollTop = 0;
   }
+  const gewaehlt = () => { const [id, von] = $("s-konto").value.split(" "); return { konto: Number(id), von }; };
+  // An welche der eigenen Adressen ging die Mail? Von dort kommt auch die Antwort.
+  function empfangenAls(m) {
+    const da = new Set([...adressen(m.an), ...adressen(m.cc), m.von].map(nackt)), k = kontoVon(m.konto);
+    return k.absender.find((a) => da.has(a.toLowerCase())) || k.adresse;
+  }
   function neu() { const k = konten[0]; const o = ordner.find((x) => x.id === ort.ordner); schreibe({ konto: o ? o.konto : k && k.id, text: signatur(o ? kontoVon(o.konto) : k) }, "Neue Mail"); }
-  const eigene = () => new Set(konten.map((k) => k.adresse.toLowerCase()));
+  const eigene = () => new Set(konten.flatMap((k) => k.absender.map((a) => a.toLowerCase())));
   // Teilt „Name, Vor“ <a@b>, c@d an den Kommas außerhalb von Anführungszeichen
   const adressen = (s) => (s || "").match(/(?:"[^"]*"|[^,"])+/g)?.map((x) => x.trim()).filter(Boolean) || [];
   const nackt = (s) => (s.match(/<([^>]+)>/) || [0, s])[1].trim().toLowerCase();
@@ -412,17 +448,17 @@
       cc = [...adressen(m.an), ...adressen(m.cc)].filter((x) => !schon.has(nackt(x)) && schon.add(nackt(x)));
     }
     const zeit = new Date(m.datum * 1000).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
-    schreibe({ konto: m.konto, an, cc: cc.join(", "), betreff: vorn("Re|Aw", m.betreff), antwort: m.id,
+    schreibe({ konto: m.konto, von: empfangenAls(m), an, cc: cc.join(", "), betreff: vorn("Re|Aw", m.betreff), antwort: m.id,
       text: signatur(kontoVon(m.konto)) + "\n\nAm " + zeit + " schrieb " + d.absender + ":\n" + d.text.trimEnd().split("\n").map((z) => ">" + (z.startsWith(">") ? "" : " ") + z).join("\n") }, "Antwort");
   }
   function leiteWeiter(d) {
     const m = d.mail;
-    schreibe({ konto: m.konto, betreff: vorn("Fwd|Wg", m.betreff), weiter: m.id, weiterAnhaenge: d.anhaenge.map((a) => a.nr), namen: d.anhaenge.map((a) => a.name),
+    schreibe({ konto: m.konto, von: empfangenAls(m), betreff: vorn("Fwd|Wg", m.betreff), weiter: m.id, weiterAnhaenge: d.anhaenge.map((a) => a.nr), namen: d.anhaenge.map((a) => a.name),
       text: signatur(kontoVon(m.konto)) + "\n\n---------- Weitergeleitete Nachricht ----------\nVon: " + m.von + "\nDatum: " + new Date(m.datum * 1000).toLocaleString("de-DE") +
         "\nBetreff: " + m.betreff + "\nAn: " + m.an + "\n\n" + d.text }, "Weiterleiten");
   }
   function lies() {
-    const b = { konto: Number($("s-konto").value), antwort: brief.antwort, weiter: brief.weiter, weiterAnhaenge: brief.weiterAnhaenge };
+    const b = { ...gewaehlt(), antwort: brief.antwort, weiter: brief.weiter, weiterAnhaenge: brief.weiterAnhaenge };
     for (const f of ["an", "cc", "bcc", "betreff", "text"]) b[f] = $("s-" + f).value;
     return b;
   }
@@ -430,7 +466,7 @@
   async function merkeEntwurf() {
     clearTimeout(merkUhr);
     const s = stand(), b = brief;
-    if (s === gemerkt || (!entwurf && !$("s-an").value && !$("s-betreff").value && $("s-text").value.trim() === signatur(kontoVon(Number($("s-konto").value))).trim())) return;
+    if (s === gemerkt || (!entwurf && !$("s-an").value && !$("s-betreff").value && $("s-text").value.trim() === signatur(kontoVon(gewaehlt().konto)).trim())) return;
     gemerkt = s;
     try {
       const d = await api("entwuerfe/" + entwurf, JSON.parse(s));
@@ -474,22 +510,55 @@
     if (entwurf) await api("entwuerfe/" + entwurf, undefined, "DELETE").catch(scheitert);
     if (ort.art === "entwuerfe") zeigeEntwuerfe();
   };
+  // Wer „anbei“ schreibt und nichts anhängt, hat meist etwas vergessen. Der
+  // zitierte Text der anderen Seite zählt nicht.
+  const vomAnhang = /(^|[^\p{L}])(anbei|im anhang|angehängt|beigefügt|beiliegend|attached|attachment|enclosed)(?!\p{L})/iu;
+  function anhangFehlt() {
+    if (dateien.length || (brief.weiterAnhaenge || []).length) return false;
+    const text = $("s-text").value.split(/\n(?=-- \n|-{5,} Weitergeleitete|Am .+ schrieb .+:\n>)/)[0];
+    return vomAnhang.test(text.split("\n").filter((z) => !z.startsWith(">")).join("\n"));
+  }
+
+  // Gesendet wird erst nach ein paar Sekunden, so lange lässt es sich
+  // zurücknehmen. Der Entwurf bleibt bis dahin gespeichert.
+  const unterwegs = new Set();
   let sendet = false;
   form.onsubmit = async (e) => {
     e.preventDefault();
     if (sendet) return;
     if (!$("s-an").value.trim() && !$("s-cc").value.trim() && !$("s-bcc").value.trim()) { $("s-an").focus(); scheitert(new Error("Es fehlt ein Empfänger")); return; }
     if (!$("s-betreff").value.trim() && !confirm("Ohne Betreff senden?")) return;
-    clearTimeout(merkUhr);
+    if (anhangFehlt() && !confirm("Im Text ist von einem Anhang die Rede, es hängt aber keiner an. Trotzdem senden?")) return;
     sendet = true;
-    $("s-senden").disabled = true; $("s-senden").textContent = "Wird gesendet";
-    const f = new FormData();
-    f.append("brief", stand()); f.append("entwurf", entwurf);
-    for (const d of dateien) f.append("datei", d);
-    try { await api("senden", f); form.hidden = true; brief = null; melde("Gesendet"); if (ort.art === "entwuerfe") zeigeEntwuerfe(); } catch (x) { scheitert(x); }
+    $("s-senden").disabled = true;
+    await merkeEntwurf();
+    const p = { brief: { ...lies(), namen: brief.namen }, dateien, entwurf, titel: $("schreiben-titel").textContent };
+    form.hidden = true; brief = null;
     sendet = false;
-    $("s-senden").disabled = false; $("s-senden").textContent = "Senden";
+    $("s-senden").disabled = false;
+    if (ort.art === "entwuerfe") zeigeEntwuerfe();
+    const zurueck = () => { schreibe(p.brief, p.titel, p.entwurf); dateien = p.dateien; zeichneBeilagen(); };
+    p.los = async () => {
+      if (p.laeuft) return;
+      p.laeuft = true;
+      clearTimeout(p.uhr);
+      melde("Wird gesendet", null, null, 60000);
+      const f = new FormData();
+      const { namen, ...b } = p.brief;
+      f.append("brief", JSON.stringify(b)); f.append("entwurf", p.entwurf);
+      for (const d of p.dateien) f.append("datei", d);
+      try { await api("senden", f); melde("Gesendet"); if (ort.art === "entwuerfe") zeigeEntwuerfe(); } catch (x) { zurueck(); scheitert(x); }
+      unterwegs.delete(p);
+    };
+    unterwegs.add(p);
+    const s = Number(vorliebe("rueckruf")) || 0;
+    if (!s) { p.los(); return; }
+    p.uhr = setTimeout(p.los, s * 1000);
+    melde("Wird in " + s + " Sekunden gesendet", "Rückgängig", () => { if (p.laeuft) return; clearTimeout(p.uhr); unterwegs.delete(p); zurueck(); }, s * 1000);
   };
+  // Wer das Fenster vorher schließt, hat sich entschieden: sofort senden und
+  // so lange nachfragen, bis die Mail draußen ist.
+  window.addEventListener("beforeunload", (e) => { if (unterwegs.size) { e.preventDefault(); for (const p of unterwegs) p.los(); } });
   $("neu").onclick = neu;
 
   async function zeigeEntwuerfe() {

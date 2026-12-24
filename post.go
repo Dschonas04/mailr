@@ -403,6 +403,9 @@ func (a *App) sende(ctx context.Context, besitzer string, b Brief) error {
 	if err != nil {
 		return errors.New("Das Absenderkonto gibt es nicht")
 	}
+	if k, err = k.als(b.Von); err != nil {
+		return err
+	}
 	var bezug *Nachricht
 	if b.Antwort != 0 {
 		m, err := a.sp.mail(besitzer, b.Antwort)

@@ -21,6 +21,7 @@ import (
 // Brief ist eine Mail, die geschrieben wird, auch als Entwurf.
 type Brief struct {
 	Konto   uint32 `json:"konto"`
+	Von     string `json:"von,omitempty"` // eine der Adressen des Kontos, leer: die erste
 	An      string `json:"an"`
 	Cc      string `json:"cc"`
 	Bcc     string `json:"bcc"`

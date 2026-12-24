@@ -14,6 +14,8 @@
       <div><label for="k-absender">Dein Name (sehen Empfänger)</label><input id="k-absender" name="absender" type="text"></div>
       <div><label for="k-name">Bezeichnung in Mailr</label><input id="k-name" name="name" type="text"></div>
     </div>
+    <label for="k-weitere">Weitere Absenderadressen (eine je Zeile, auch als „Name &lt;adresse&gt;“)</label><textarea id="k-weitere" name="weitere" rows="2" placeholder="shop@example.org" spellcheck="false"></textarea>
+    <p class="muted klein">Aliasse dieses Postfachs. Beim Schreiben lassen sie sich unter „Von“ wählen, Antworten gehen von der Adresse aus, an die geschrieben wurde. Der Mailserver muss die Adressen erlauben. Ein Postfach mit eigenem Passwort bitte extra hinzufügen.</p>
     <label for="k-signatur">Signatur</label><textarea id="k-signatur" name="signatur" rows="3"></textarea>
     <details id="k-server"><summary>Server</summary>
       <div class="feld-reihe">
@@ -45,6 +47,14 @@
     <p><label class="haken"><input type="checkbox" id="r-gelesen"> als gelesen markieren</label> <label class="haken"><input type="checkbox" id="r-stern"> Stern setzen</label></p>
     <button type="submit">Regel anlegen</button>
   </form>
+</section>
+<section id="extras">
+  <h2>Extras</h2>
+  <p class="muted">Gilt für diesen Browser.</p>
+  <div class="karte">
+    <div class="feld-reihe"><div><label for="x-rueckruf">Senden rückgängig machen</label><select id="x-rueckruf"><option value="0">aus, sofort senden</option><option value="5">5 Sekunden lang</option><option value="8">8 Sekunden lang</option><option value="20">20 Sekunden lang</option></select></div></div>
+    <p><label class="haken"><input type="checkbox" id="x-konfetti"> Konfetti, wenn der Eingang leer geräumt ist</label></p>
+  </div>
 </section>
 <section id="zugaenge">
   <h2>KI-Zugang (MCP)</h2>

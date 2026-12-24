@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.2.0: 24.12.2026
+
+- Mehrere Absenderadressen je Postfach: unter „Von“ wählbar, Antworten gehen von der Adresse aus, an die geschrieben wurde
+- Senden lässt sich 5, 8 oder 20 Sekunden lang rückgängig machen (Einstellungen, Extras)
+- Nachfrage, wenn der Text einen Anhang erwähnt und keiner anhängt
+- Newsletter abbestellen: Knopf bei Mails mit List-Unsubscribe
+- Hinweis auf blockierte Zählpixel
+- Seite „In Zahlen“: wer am meisten schreibt, Uhrzeiten, Wochentage, längstes Gespräch
+- Konfetti, wenn der Eingang leer geräumt ist, abschaltbar
+
 ## 0.1.3: 24.12.2026
 
 - KI-Zugang: `absender_zaehlen` mit negativer Anzahl brach die Verbindung ab

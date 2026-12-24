@@ -30,7 +30,7 @@ type Postamt struct {
 	smtp       *smtp.Server
 }
 
-const demoAdresse, demoKennwort = "ada@example.org", "demo"
+const demoAdresse, demoKennwort, demoAlias = "ada@example.org", "demo", "Ada vom Verein <verein@example.org>"
 
 func neuesPostamt() (*Postamt, error) {
 	p := &Postamt{Nutzer: imapmemserver.NewUser(demoAdresse, demoKennwort), kennwort: demoKennwort}
@@ -84,7 +84,7 @@ func (p *Postamt) Lege(ordner, roh string, zeit time.Time, flags ...imap.Flag) e
 
 func (p *Postamt) Konto(besitzer string) Konto {
 	return Konto{Besitzer: besitzer, Name: "Ada Beispiel", Adresse: demoAdresse, Absender: "Ada Beispiel", Nutzer: demoAdresse, Kennwort: p.kennwort,
-		IMAPHost: "127.0.0.1", IMAPPort: p.IMAP, IMAPTLS: "ohne", SMTPHost: "127.0.0.1", SMTPPort: p.SMTP, SMTPTLS: "ohne", Signatur: "Viele Grüße\nAda"}
+		IMAPHost: "127.0.0.1", IMAPPort: p.IMAP, IMAPTLS: "ohne", SMTPHost: "127.0.0.1", SMTPPort: p.SMTP, SMTPTLS: "ohne", Signatur: "Viele Grüße\nAda", Weitere: demoAlias}
 }
 
 type annahme struct {
@@ -123,6 +123,7 @@ func (a *annahme) Logout() error { return nil }
 
 type beispiel struct {
 	ordner, von, betreff, text, html, anhang string
+	an, abmelden                             string // leer: die Demo-Adresse, kein Verteiler
 	vor                                      time.Duration
 	nr, auf                                  int
 	flags                                    []imap.Flag
@@ -133,6 +134,9 @@ func (b beispiel) roh() string {
 	kopf := func(k, v string) { s.WriteString(k + ": " + v + "\r\n") }
 	name, adr, _ := strings.Cut(b.von, "<")
 	an := "Ada Beispiel <" + demoAdresse + ">"
+	if b.an != "" {
+		an = b.an
+	}
 	if b.ordner == "Gesendet" {
 		an, name, adr = b.von, "Ada Beispiel ", demoAdresse+">"
 	}
@@ -143,6 +147,9 @@ func (b beispiel) roh() string {
 	kopf("Message-ID", fmt.Sprintf("<demo-%d@example.org>", b.nr))
 	if b.auf != 0 {
 		kopf("References", fmt.Sprintf("<demo-%d@example.org>", b.auf))
+	}
+	if b.abmelden != "" {
+		kopf("List-Unsubscribe", b.abmelden)
 	}
 	kopf("MIME-Version", "1.0")
 	teil := func(typ, inhalt string) {
@@ -192,8 +199,11 @@ func beispiele() []beispiel {
 			text: "Guten Tag,\n\nder Abschlag von 64,00 € wird am 2. Januar abgebucht. Ihre Rechnungsnummer lautet 2026-55812."},
 		{ordner: "INBOX", nr: 8, vor: 3 * tag, von: "Bibliothek <ausleihe@bib.example>", betreff: "Leihfrist endet in 3 Tagen", flags: gelesen,
 			text: "Bitte geben Sie folgendes Buch zurück oder verlängern Sie es:\nMustererkennung und maschinelles Lernen"},
-		{ordner: "INBOX", nr: 9, vor: 5 * tag, von: "Kochkiste Newsletter <news@kochkiste.example>", betreff: "Fünf Suppen für kalte Tage",
+		{ordner: "INBOX", nr: 9, vor: 5 * tag, von: "Kochkiste Newsletter <news@kochkiste.example>", betreff: "Fünf Suppen für kalte Tage", abmelden: "<mailto:ab@kochkiste.example?subject=Abmelden>, <https://kochkiste.example/ab?wer=1>",
+			html: `<p>Kürbis, Linse, Kartoffel, Tomate und Zwiebel: diese Woche dreht sich alles um den Suppentopf.</p><img src="https://zaehler.example/1.gif" width="1" height="1" alt="">`,
 			text: "Kürbis, Linse, Kartoffel, Tomate und Zwiebel: diese Woche dreht sich alles um den Suppentopf."},
+		{ordner: "INBOX", nr: 13, vor: 6 * tag, von: "Tobias Lang <tobias@example.com>", an: "verein@example.org", betreff: "Kuchen fürs Vereinsfest", flags: gelesen,
+			text: "Hallo Ada,\n\nbringst du wieder den Apfelkuchen mit?\n\nTobias"},
 		{ordner: "Hochschule", nr: 10, vor: 9 * tag, von: "Prüfungsamt <pruefungsamt@hochschule.example>", betreff: "Anmeldung zur Prüfung bestätigt", flags: gelesen,
 			text: "Ihre Anmeldung zu Lernende Systeme ist eingegangen."},
 		{ordner: "Einkauf/Rechnungen", nr: 11, vor: 40 * tag, von: "Festplattenhaus <info@platten.example>", betreff: "Rechnung zu Ihrer Bestellung 9921", flags: gelesen, anhang: "Rechnung-9921.pdf",

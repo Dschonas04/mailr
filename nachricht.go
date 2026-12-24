@@ -48,6 +48,7 @@ type Nachricht struct {
 	Wurzel               string // älteste bekannte Mail des Gesprächs
 	Bezuege              []string
 	Text, HTML           string
+	Abmelden             string // Adresse zum Abbestellen: https: oder mailto:
 	Anhaenge             []Anhang
 }
 
@@ -126,6 +127,7 @@ func liesNachricht(roh []byte) Nachricht {
 		return strings.TrimSpace(gueltig(s))
 	}
 	n.Betreff, n.Von, n.An, n.Cc, n.AntwortAn = text("Subject"), text("From"), text("To"), text("Cc"), text("Reply-To")
+	n.Abmelden = abmeldenAus(text("List-Unsubscribe"))
 	n.Datum, _ = k.Date()
 	n.Kennung, _ = k.MessageID()
 	n.Bezuege, _ = k.MsgIDList("References")
@@ -233,6 +235,69 @@ func ordneLeerraum(s string) string {
 		aus = append(aus, z)
 	}
 	return strings.TrimSpace(strings.Join(aus, "\n"))
+}
+
+// abmeldenAus liest die Kopfzeile List-Unsubscribe (RFC 2369). Eine Webseite
+// geht vor, sonst eine Mailadresse. Alles andere fällt weg. Mailr ruft die
+// Adresse nie selbst auf, das tut erst ein Klick.
+func abmeldenAus(kopf string) string {
+	post := ""
+	for z := range strings.SplitSeq(kopf, ",") {
+		z = strings.TrimSpace(z)
+		if len(z) < 2 || z[0] != '<' || z[len(z)-1] != '>' {
+			continue
+		}
+		u, err := url.Parse(strings.TrimSpace(z[1 : len(z)-1]))
+		switch {
+		case err != nil:
+		case (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" && u.User == nil:
+			return u.String()
+		case u.Scheme == "mailto" && strings.Contains(u.Opaque, "@") && post == "":
+			post = u.String()
+		}
+	}
+	return post
+}
+
+var (
+	winzig     = regexp.MustCompile(`^\s*[01](\.\d+)?(px)?\s*$`)
+	winzigCSS  = regexp.MustCompile(`(?i)(^|;)\s*(max-)?(width|height)\s*:\s*[01](\.\d+)?(px)?\s*(!important\s*)?(;|$)`)
+	versteckt  = regexp.MustCompile(`(?i)(^|;)\s*display\s*:\s*none`)
+	fernesBild = regexp.MustCompile(`(?i)^\s*(https?:)?//`)
+)
+
+// zaehlpixelIn zählt unsichtbare Bilder von fremden Servern. Sie dienen nur
+// dazu, dem Absender das Lesen zu melden.
+func zaehlpixelIn(s string) int {
+	n := 0
+	z := html.NewTokenizer(strings.NewReader(s))
+	for {
+		t := z.Next()
+		if t == html.ErrorToken {
+			return n
+		}
+		if t != html.StartTagToken && t != html.SelfClosingTagToken {
+			continue
+		}
+		k := z.Token()
+		if k.DataAtom != atom.Img {
+			continue
+		}
+		fern, klein := false, false
+		for _, a := range k.Attr {
+			switch a.Key {
+			case "src":
+				fern = fernesBild.MatchString(a.Val)
+			case "width", "height":
+				klein = klein || winzig.MatchString(a.Val)
+			case "style":
+				klein = klein || winzigCSS.MatchString(a.Val) || versteckt.MatchString(a.Val)
+			}
+		}
+		if fern && klein {
+			n++
+		}
+	}
 }
 
 // ---------- HTML zum Anzeigen ----------

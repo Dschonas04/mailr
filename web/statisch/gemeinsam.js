@@ -26,6 +26,15 @@ function symbol(name) {
   return s;
 }
 
+// Kleine Vorlieben je Browser. Ohne Speicher gilt die Vorgabe.
+const VORLIEBEN = { rueckruf: "8", konfetti: "1" };
+function vorliebe(name, wert) {
+  try {
+    if (wert !== undefined) localStorage.setItem("mailr." + name, wert);
+    return localStorage.getItem("mailr." + name) ?? VORLIEBEN[name];
+  } catch (e) { return VORLIEBEN[name]; }
+}
+
 async function api(weg, inhalt, methode, abbruch) {
   const o = { method: methode || (inhalt === undefined ? "GET" : "POST"), headers: { "X-Mailr": "1" }, signal: abbruch };
   if (inhalt instanceof FormData) o.body = inhalt;

@@ -15,12 +15,16 @@
 <img alt="Mailr showing folders, message list and an open message" src="docs/bilder/postfach-hell.png">
 </picture>
 
-Mailr handles several IMAP mailboxes in the browser, as a Windows program and as a Mac app. It is one Go program with SQLite and needs no other services. **The interface is in German.** Version 0.1 is new: try it first with a mailbox whose messages also stay on the mail server.
+Mailr handles several IMAP mailboxes in the browser, as a Windows program and as a Mac app. It is one Go program with SQLite and needs no other services. **The interface is in German.** Version 0.2 is new: try it first with a mailbox whose messages also stay on the mail server.
 
 - Three panes as in Thunderbird: folders, list, message. Keyboard shortcuts, drag and drop, undo after moving
 - New mail arrives through IMAP IDLE, all other folders are compared every 5 minutes
 - Reply, forward, attachments, signature, drafts, address suggestions from your own mail
+- Several sender addresses per mailbox; replies come from the address the mail was sent to
+- Undo sending for a few seconds, and a question if you mention an attachment but forgot it
+- Unsubscribe button for newsletters, tracking pixels are blocked and counted
 - Rules: a search and a target folder
+- A page with figures about your mail, and confetti once the inbox is empty
 - Images from other servers load only after a click, scripts in messages never run
 - Sign-in through Keycloak or local accounts; each person sees only their own mailboxes
 - MCP server so that an assistant can search and sort, but never send or delete
@@ -94,6 +98,12 @@ Typos and word parts use an index of letter trigrams. Measured with 200,000 gene
 | typo | 40 | 0.6 ms |
 | common word | 92,487 | 10 ms |
 | prefix found in almost every message | 196,313 | 72 ms |
+
+## Your mail in figures
+
+![Page with received and sent mail, times of day, weekdays and most frequent senders](docs/bilder/zahlen.png)
+
+Evaluated inside Mailr only, nothing is sent anywhere.
 
 ## Access for assistants (MCP)
 

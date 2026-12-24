@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"net"
+	"net/mail"
 	"slices"
 	"strings"
 	"time"
@@ -27,6 +28,53 @@ type Konto struct {
 	// Kennwort kommt nur herein und wird nie ausgegeben.
 	Kennwort string `json:"kennwort,omitempty"`
 	Signatur string `json:"signatur"`
+	// Weitere sind zusätzliche Absenderadressen des Postfachs, eine je Zeile,
+	// auch als „Name <adresse>“.
+	Weitere string `json:"weitere"`
+}
+
+// absender liefert alle Adressen, von denen aus dieses Postfach schreiben darf.
+// Die erste ist die des Kontos.
+func (k Konto) absender() ([]*mail.Address, error) {
+	aus := []*mail.Address{{Name: k.Absender, Address: k.Adresse}}
+	for z := range strings.SplitSeq(k.Weitere, "\n") {
+		if z = strings.TrimSpace(z); z == "" {
+			continue
+		}
+		l, err := leseAdressen(z)
+		if err != nil {
+			return nil, err
+		}
+		for _, a := range l {
+			if slices.ContainsFunc(aus, func(b *mail.Address) bool { return strings.EqualFold(a.Address, b.Address) }) {
+				continue
+			}
+			if a.Name == "" {
+				a.Name = k.Absender
+			}
+			aus = append(aus, a)
+		}
+	}
+	return aus, nil
+}
+
+// als gibt das Konto mit der gewählten Absenderadresse zurück. Fremde Adressen
+// lehnt es ab.
+func (k Konto) als(von string) (Konto, error) {
+	if von == "" {
+		return k, nil
+	}
+	l, err := k.absender()
+	if err != nil {
+		return k, err
+	}
+	for _, a := range l {
+		if strings.EqualFold(a.Address, von) {
+			k.Adresse, k.Absender = a.Address, a.Name
+			return k, nil
+		}
+	}
+	return k, errors.New("Diese Absenderadresse gehört nicht zum Postfach")
 }
 
 // Rollen der Ordner.
@@ -54,7 +102,7 @@ type Ordner struct {
 	modseq               uint64
 }
 
-const kontoSpalten = `id, besitzer, name, adresse, absender, imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls, nutzer, kennwort, signatur`
+const kontoSpalten = `id, besitzer, name, adresse, absender, imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls, nutzer, kennwort, signatur, weitere`
 
 func (s *Speicher) konten(wo string, werte ...any) ([]Konto, error) {
 	z, err := s.db.Query("SELECT "+kontoSpalten+" FROM konten WHERE "+wo+" ORDER BY id", werte...)
@@ -67,7 +115,7 @@ func (s *Speicher) konten(wo string, werte ...any) ([]Konto, error) {
 		var k Konto
 		var geheim []byte
 		if err := z.Scan(&k.ID, &k.Besitzer, &k.Name, &k.Adresse, &k.Absender, &k.IMAPHost, &k.IMAPPort, &k.IMAPTLS,
-			&k.SMTPHost, &k.SMTPPort, &k.SMTPTLS, &k.Nutzer, &geheim, &k.Signatur); err != nil {
+			&k.SMTPHost, &k.SMTPPort, &k.SMTPTLS, &k.Nutzer, &geheim, &k.Signatur, &k.Weitere); err != nil {
 			return nil, err
 		}
 		if k.Kennwort, err = s.entsiegle(geheim); err != nil {
@@ -119,19 +167,24 @@ func (k *Konto) pruefe() error {
 	if strings.ContainsAny(k.Adresse+k.Absender, "\r\n") {
 		return errors.New("Absender enthält einen Zeilenumbruch")
 	}
-	return nil
+	k.Weitere = strings.TrimSpace(k.Weitere)
+	if len(k.Weitere) > 4000 {
+		return errors.New("Zu viele weitere Adressen")
+	}
+	_, err := k.absender()
+	return err
 }
 
 func (s *Speicher) speichereKonto(k *Konto) error {
 	geheim := s.versiegle(k.Kennwort)
 	if k.ID == 0 {
-		return s.db.QueryRow(`INSERT INTO konten (besitzer, name, adresse, absender, imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls, nutzer, kennwort, signatur)
-			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`, k.Besitzer, k.Name, k.Adresse, k.Absender, k.IMAPHost, k.IMAPPort, k.IMAPTLS,
-			k.SMTPHost, k.SMTPPort, k.SMTPTLS, k.Nutzer, geheim, k.Signatur).Scan(&k.ID)
+		return s.db.QueryRow(`INSERT INTO konten (besitzer, name, adresse, absender, imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls, nutzer, kennwort, signatur, weitere)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`, k.Besitzer, k.Name, k.Adresse, k.Absender, k.IMAPHost, k.IMAPPort, k.IMAPTLS,
+			k.SMTPHost, k.SMTPPort, k.SMTPTLS, k.Nutzer, geheim, k.Signatur, k.Weitere).Scan(&k.ID)
 	}
 	_, err := s.db.Exec(`UPDATE konten SET name=?, adresse=?, absender=?, imap_host=?, imap_port=?, imap_tls=?, smtp_host=?, smtp_port=?, smtp_tls=?,
-		nutzer=?, kennwort=?, signatur=? WHERE id=? AND besitzer=?`, k.Name, k.Adresse, k.Absender, k.IMAPHost, k.IMAPPort, k.IMAPTLS,
-		k.SMTPHost, k.SMTPPort, k.SMTPTLS, k.Nutzer, geheim, k.Signatur, k.ID, k.Besitzer)
+		nutzer=?, kennwort=?, signatur=?, weitere=? WHERE id=? AND besitzer=?`, k.Name, k.Adresse, k.Absender, k.IMAPHost, k.IMAPPort, k.IMAPTLS,
+		k.SMTPHost, k.SMTPPort, k.SMTPTLS, k.Nutzer, geheim, k.Signatur, k.Weitere, k.ID, k.Besitzer)
 	return err
 }
 

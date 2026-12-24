@@ -190,8 +190,8 @@ func (p *pruefstand) ruf(methode, weg string, inhalt any, ziel any) int {
 
 func TestErsterAbgleichUndSuche(t *testing.T) {
 	p := stelleAuf(t, beispiele()...)
-	if n := len(p.finde("in:eingang")); n != 8 {
-		t.Errorf("%d Mails im Eingang, erwartet 8", n)
+	if n := len(p.finde("in:eingang")); n != 9 {
+		t.Errorf("%d Mails im Eingang, erwartet 9", n)
 	}
 	if m := p.eine("monitor rechnung hat:anhang"); m.Absender != "Technikladen" || m.Marken&uint8(suche.MitAnhang) == 0 {
 		t.Errorf("%+v", m)

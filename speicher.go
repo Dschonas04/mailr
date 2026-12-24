@@ -67,7 +67,20 @@ func oeffneSpeicher(pfad string) (*Speicher, error) {
 	if _, err := s.db.Exec(schemaSQL); err != nil {
 		return nil, fmt.Errorf("Schema: %w", err)
 	}
+	if err := s.ergaenze("konten", "weitere", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		return nil, fmt.Errorf("Schema: %w", err)
+	}
 	return s, s.ladeIndex()
+}
+
+// ergaenze fügt eine Spalte hinzu, die es in älteren Datenbanken noch nicht gibt.
+func (s *Speicher) ergaenze(tabelle, spalte, art string) error {
+	var da bool
+	if err := s.db.QueryRow("SELECT EXISTS (SELECT 1 FROM pragma_table_info(?) WHERE name=?)", tabelle, spalte).Scan(&da); err != nil || da {
+		return err
+	}
+	_, err := s.db.Exec("ALTER TABLE " + tabelle + " ADD COLUMN " + spalte + " " + art)
+	return err
 }
 
 // ladeSchluessel: aus MAILR_SCHLUESSEL (64 Hexzeichen) oder einer Datei neben

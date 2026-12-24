@@ -15,12 +15,16 @@
 <img alt="Mailr mit Ordnern, Mailliste und geöffneter Mail" src="docs/bilder/postfach-hell.png">
 </picture>
 
-Mailr verwaltet mehrere IMAP-Postfächer im Browser, als Programm für Windows und als App für den Mac. Es ist ein Go-Programm mit SQLite und braucht keine weiteren Dienste. Version 0.1 ist neu: bitte erst mit einem Postfach ausprobieren, dessen Mails auch auf dem Mailserver liegen.
+Mailr verwaltet mehrere IMAP-Postfächer im Browser, als Programm für Windows und als App für den Mac. Es ist ein Go-Programm mit SQLite und braucht keine weiteren Dienste. Version 0.2 ist neu: bitte erst mit einem Postfach ausprobieren, dessen Mails auch auf dem Mailserver liegen.
 
 - Drei Spalten wie in Thunderbird: Ordner, Liste, Mail. Tastenkürzel, Ziehen und Ablegen, Rückgängig nach dem Verschieben
 - Neue Mails kommen per IMAP IDLE, alle anderen Ordner werden alle 5 Minuten verglichen
 - Antworten, Weiterleiten, Anhänge, Signatur, Entwürfe, Adressvorschläge aus der eigenen Post
+- Mehrere Absenderadressen je Postfach, Antworten gehen von der angeschriebenen Adresse aus
+- Senden ein paar Sekunden lang rückgängig machen, Nachfrage bei vergessenem Anhang
+- Knopf zum Abbestellen von Newslettern, Zählpixel werden blockiert und gezählt
 - Regeln: eine Suche und ein Zielordner
+- Auswertung der eigenen Post und Konfetti, wenn der Eingang leer ist
 - Bilder von fremden Servern lädt Mailr erst nach einem Klick, Skripte in Mails nie
 - Anmeldung über Keycloak oder eigene Konten; jede Person sieht nur ihre Postfächer
 
@@ -101,6 +105,12 @@ Gemessen mit 200.000 erzeugten Mails auf 4 Kernen einer virtuellen Maschine (`go
 | Tippfehler | 40 | 0,6 ms |
 | häufiges Wort | 92.487 | 10 ms |
 | Wortanfang, der in fast jeder Mail steht | 196.313 | 72 ms |
+
+## In Zahlen
+
+![Seite mit empfangenen und gesendeten Mails, Uhrzeiten, Wochentagen und häufigsten Absendern](docs/bilder/zahlen.png)
+
+Ausgewertet wird nur in Mailr selbst.
 
 ## KI-Zugang (MCP)
 
