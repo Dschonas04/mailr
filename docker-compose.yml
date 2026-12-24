@@ -1,6 +1,6 @@
 services:
   mailr:
-    build: .
+    image: ghcr.io/dschonas04/mailr:latest
     restart: unless-stopped
     env_file:
       - path: .env

@@ -1,0 +1,11 @@
+name: An idea
+description: Something Mailr should be able to do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and where does Mailr get in the way?
+    validations:
+      required: true

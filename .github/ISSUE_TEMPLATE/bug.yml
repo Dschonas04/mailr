@@ -1,0 +1,26 @@
+name: Something is broken
+description: A defect in Mailr
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please remove addresses, passwords and message contents. Security problems go to "Report a vulnerability".
+  - type: textarea
+    id: was
+    attributes:
+      label: What happens
+      description: What you did, what you expected, what came out instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown at the bottom of the settings.
+    validations:
+      required: true
+  - type: textarea
+    id: umgebung
+    attributes:
+      label: Environment
+      description: Container, Windows or Mac; mail provider; browser; log lines if there are any.

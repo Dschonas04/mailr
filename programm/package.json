@@ -1,7 +1,7 @@
 {
   "name": "mailr",
   "productName": "Mailr",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "E-Mail mit schneller Suche",
   "main": "haupt.js",
   "author": "Dschonas04",
