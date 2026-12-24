@@ -16,6 +16,6 @@ concurrency:
 jobs:
   pruefen:
     # Gemeinsame Prüfung aus dem Baukasten (v0.2.0)
-    uses: Dschonas04/baukasten/.github/workflows/go-app.yml@dc198cd50c0610b2797362d763d1ae4540d699e3
+    uses: Dschonas04/baukasten/.github/workflows/go-app.yml@aa3574b10a76a1ae723439964e00233febf8374a
     with:
       name: mailr
