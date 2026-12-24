@@ -182,7 +182,7 @@ func TestAusnahmenVonFremden(t *testing.T) {
 		t.Errorf("vorab: %s", s)
 	}
 	p.ruf("POST", "/api/mail/"+itoa(p.eine("betreff:zweite").ID)+"/termine", obj{}, nil)
-	if s := titel(); strings.Count(s, "Zweite") != 2 {
+	if s := titel(); strings.Count(s, "Zweite") != 3 || strings.Contains(s, "Vorab") {
 		t.Errorf("von Hand: %s", s)
 	}
 
@@ -209,6 +209,20 @@ func TestAusnahmenVonFremden(t *testing.T) {
 	p.kommt(icsMail(eva, "Flut zwei", "REQUEST", flut("1", "RRULE:FREQ=DAILY\r\n")))
 	if n := reihen(); n != maxReihenJe {
 		t.Errorf("%d Reihen von einem Absender", n)
+	}
+	// Löschen und eine neue Fassung schicken hilft auch nicht
+	if _, err := p.a.sp.db.Exec("UPDATE termine SET weg=1 WHERE inhalt->>'von'='eva@example.net'"); err != nil {
+		t.Fatal(err)
+	}
+	p.kommt(icsMail(eva, "Flut drei", "REQUEST", flut("2", "RRULE:FREQ=DAILY\r\n")))
+	if n := reihen(); n != maxReihenJe {
+		t.Errorf("%d Reihen nach dem Löschen", n)
+	}
+	// Ohne Absender trägt sich nichts ein
+	vorher := titel()
+	p.kommt(strings.Replace(icsMail(eva, "Namenlos", "REQUEST", einladung("REQUEST", "ohne", 0, reihe)), "From: "+eva+"\r\n", "", 1))
+	if titel() != vorher {
+		t.Error("Termin ohne Absender")
 	}
 	p.kommt(icsMail("Tom <tom@example.com>", "Toms Reihe", "REQUEST", einladung("REQUEST", "tom", 0, strings.ReplaceAll(reihe, "Reihe", "Tom"))))
 	if s := titel(); strings.Count(s, "Tom") != 3 {

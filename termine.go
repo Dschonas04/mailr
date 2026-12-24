@@ -217,6 +217,9 @@ func (s *Speicher) uebernimmTermin(besitzer, methode string, t Termin, eigen map
 	default:
 		return nil
 	}
+	if t.Von == "" && !vonHand {
+		return nil // ohne Absender gäbe es niemanden, der ändern oder absagen darf
+	}
 	neu := t
 	weg := false
 	darf := func(x Termin) bool {
@@ -243,20 +246,16 @@ func (s *Speicher) uebernimmTermin(besitzer, methode string, t Termin, eigen map
 			return err
 		}
 		for _, x := range andere {
-			if x.Von != t.Von && !vonHand {
+			if x.Von == t.Von || x.Quelle != "mail" {
+				continue
+			}
+			if !vonHand {
 				return nil
 			}
-		}
-	}
-	if t.Regel != "" && (alt == nil || alt.Regel == "") && !vonHand {
-		var alle, seine int
-		if err := s.db.QueryRow(`SELECT COUNT(*), COALESCE(SUM(inhalt->>'von'=?),0) FROM termine WHERE besitzer=? AND weg=0 AND inhalt->>'quelle'='mail'
-			AND inhalt->>'regel'<>'' AND COALESCE(inhalt->>'antwort','')=''`, t.Von, besitzer).Scan(&alle, &seine); err != nil {
-			return err
-		}
-		if alle >= maxReihen || seine >= maxReihenJe {
-			log.Printf("Kalender: Reihe aus einer Mail nicht eingetragen, es sind schon %d unbeantwortet", alle)
-			return nil
+			// Von Hand gewählt ist diese Reihe, das Fremde weicht.
+			if _, err := s.db.Exec("DELETE FROM termine WHERE id=?", x.ID); err != nil {
+				return err
+			}
 		}
 	}
 	if alt != nil {
@@ -282,6 +281,20 @@ func (s *Speicher) uebernimmTermin(besitzer, methode string, t Termin, eigen map
 		neu.Abgesagt = true
 	} else {
 		neu.Einladung = methode == "REQUEST" && neu.Organisator.Adresse != "" && !eigen[neu.Organisator.Adresse]
+	}
+	// Gezählt wird, was danach neu als offene Reihe zu sehen wäre, egal ob es
+	// vorher fehlte, gelöscht, beantwortet oder ein einzelner Termin war.
+	offen := func(x Termin, weg bool) bool { return !weg && x.Regel != "" && x.Antwort == "" }
+	if offen(neu, weg) && (alt == nil || !offen(alt.Termin, alt.weg)) && !vonHand {
+		var alle, seine int
+		if err := s.db.QueryRow(`SELECT COUNT(*), COALESCE(SUM(COALESCE(inhalt->>'von','')=?),0) FROM termine WHERE besitzer=? AND weg=0 AND inhalt->>'quelle'='mail'
+			AND COALESCE(inhalt->>'regel','')<>'' AND COALESCE(inhalt->>'antwort','')=''`, t.Von, besitzer).Scan(&alle, &seine); err != nil {
+			return err
+		}
+		if alle >= maxReihen || seine >= maxReihenJe {
+			log.Printf("Kalender: Reihe aus einer Mail nicht eingetragen, es sind schon %d unbeantwortet", alle)
+			return nil
+		}
 	}
 	if alt != nil && t.RID == 0 && t.Folge > alt.Folge {
 		// Eine neue Fassung der Reihe ersetzt frühere Ausnahmen
