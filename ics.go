@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -16,6 +18,10 @@ const (
 	maxICS         = 2 << 20
 	maxICSTermine  = 2000
 	maxVorkommen   = 1000 // je Termin und Abfrage
+	maxSchritte    = 20000
+	maxAusnahmen   = 5000 // EXDATE je Datei
+	maxJeMail      = 200
+	maxReihen      = 200 // unbeantwortete Reihen aus Mails, mehr nimmt der Kalender nicht an
 	maxGaeste      = 200
 	maxTerminTexte = 20000
 )
@@ -181,32 +187,46 @@ func zonen(z []icsZeile) map[string][]umstellung {
 					u.sekund = -u.sekund
 				}
 			}
-		case k.name == "END" && (k.wert == "STANDARD" || k.wert == "DAYLIGHT") && len(aus[name]) < 100:
+		case k.name == "END" && (k.wert == "STANDARD" || k.wert == "DAYLIGHT") && len(aus[name]) < 10 && len(aus) < 10:
 			aus[name] = append(aus[name], u)
 		}
 	}
 	return aus
 }
 
-// abstand ist der Abstand zu UTC, der zur Ortszeit t gilt.
-func abstand(l []umstellung, t time.Time) (int, bool) {
-	var juengste time.Time
-	sekund, ok := 0, false
+// rolleAus rechnet die Regeln einer Zone einmal aus, für 1970 bis 2100. Sie
+// wiederholen sich jährlich, Outlook beginnt sie im Jahr 1601.
+func rolleAus(l []umstellung) []umstellung {
+	var aus []umstellung
+	leer := false
 	for _, u := range l {
-		ab := u.ab
-		if ab.After(t) {
+		aus = append(aus, umstellung{ab: u.ab, sekund: u.sekund})
+		if !strings.HasPrefix(u.regel, "FREQ=YEARLY") || leer || strings.Contains(u.regel, "COUNT") || strings.Contains(u.regel, "INTERVAL") {
 			continue
 		}
-		if u.regel != "" {
-			if v := vorkommen(u.regel, ab, t.AddDate(-2, 0, 0), t); len(v) > 0 {
-				ab = v[len(v)-1]
-			}
+		ab := u.ab
+		if ab.Year() < 1970 {
+			ab = time.Date(1970, ab.Month(), min(ab.Day(), 28), ab.Hour(), ab.Minute(), 0, 0, time.UTC)
 		}
-		if !ok || ab.After(juengste) {
-			juengste, sekund, ok = ab, u.sekund, true
+		if !trifft(u.regel, ab) {
+			leer = true
+			continue
+		}
+		for _, x := range vorkommen(u.regel, ab, ab, time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)) {
+			aus = append(aus, umstellung{ab: x, sekund: u.sekund})
 		}
 	}
-	return sekund, ok
+	slices.SortStableFunc(aus, func(a, b umstellung) int { return a.ab.Compare(b.ab) })
+	return aus
+}
+
+// abstand ist der Abstand zu UTC, der zur Ortszeit t gilt.
+func abstand(l []umstellung, t time.Time) (int, bool) {
+	i := sort.Search(len(l), func(i int) bool { return l[i].ab.After(t) })
+	if i == 0 {
+		return 0, false
+	}
+	return l[i-1].sekund, true
 }
 
 // icsZeit liest DTSTART und Verwandte. Zeiten ohne Zone gelten am Ort des Servers.
@@ -266,10 +286,14 @@ func liesICS(s string) (Kalender, error) {
 	}
 	zeilen := icsZeilen(gueltig(s))
 	fremd := zonen(zeilen)
+	for name, l := range fremd {
+		fremd[name] = rolleAus(l)
+	}
 	da, tiefe := false, 0
 	var t Termin
 	var ende, dauer icsZeile
 	var ohneBeginn bool
+	ausnahmen, leere := 0, 0
 	for _, k := range zeilen {
 		oben := strings.ToUpper(strings.TrimSpace(k.wert))
 		if k.name == "BEGIN" {
@@ -313,10 +337,9 @@ func liesICS(s string) (Kalender, error) {
 					t.Ende = t.Beginn + d
 				}
 			}
-			if t.Regel != "" {
-				if _, err := liesRegel(t.Regel, t.ort()); err != nil {
-					t.Regel = ""
-				}
+			if t.Regel != "" && (leere >= 3 || !trifft(t.Regel, beginn.In(t.ort()))) {
+				t.Regel = ""
+				leere++
 			}
 			kal.Termine = append(kal.Termine, t)
 			continue
@@ -373,7 +396,11 @@ func liesICS(s string) (Kalender, error) {
 			}
 		case "EXDATE":
 			for w := range strings.SplitSeq(k.wert, ",") {
-				if z, _, err := icsZeit(icsZeile{wert: w, param: k.param}, fremd); err == nil && len(t.Ausser) < 1000 {
+				if ausnahmen >= maxAusnahmen {
+					break
+				}
+				if z, _, err := icsZeit(icsZeile{wert: w, param: k.param}, fremd); err == nil && len(t.Ausser) < 1000 && ausnahmen < maxAusnahmen {
+					ausnahmen++
 					t.Ausser = append(t.Ausser, z.Unix())
 				}
 			}
@@ -409,11 +436,27 @@ func liesRegel(s string, ort *time.Location) (*rrule.ROption, error) {
 	if err != nil {
 		return nil, fmt.Errorf("Die Wiederholung ist ungültig: %w", err)
 	}
-	if o.Freq > rrule.DAILY || o.Interval < 0 || o.Interval > 1000 || o.Count < 0 {
+	if o.Freq > rrule.DAILY || o.Interval < 0 || o.Interval > 1000 || o.Count < 0 || o.Count > 4000 {
 		return nil, errors.New("Diese Wiederholung kann Mailr nicht")
 	}
 	o.Byhour, o.Byminute, o.Bysecond, o.Byeaster = nil, nil, nil, nil
 	return o, nil
+}
+
+// trifft sagt, ob eine Regel gültig ist und überhaupt je zutrifft. Bei „am 30.
+// Februar“ sucht die Bibliothek sonst bei jeder Anzeige bis ins Jahr 9999.
+func trifft(regel string, beginn time.Time) bool {
+	o, err := liesRegel(regel, beginn.Location())
+	if err != nil {
+		return false
+	}
+	o.Dtstart, o.Until, o.Count = beginn, time.Time{}, 0
+	r, err := rrule.NewRRule(*o)
+	if err != nil {
+		return false
+	}
+	_, ok := r.Iterator()()
+	return ok
 }
 
 // vorkommen sind die Anfänge einer Reihe von einschließlich von bis bis.
@@ -421,6 +464,25 @@ func vorkommen(regel string, beginn, von, bis time.Time) []time.Time {
 	o, err := liesRegel(regel, beginn.Location())
 	if err != nil {
 		return nil
+	}
+	// Mit COUNT hilft kein Sprung, da muss von vorn gezählt werden. So alte
+	// Reihen sind ohnehin zu Ende.
+	if alt, ok := map[rrule.Frequency]int{rrule.DAILY: 11, rrule.WEEKLY: 40, rrule.MONTHLY: 40}[o.Freq]; ok && o.Count > 0 && beginn.AddDate(alt, 0, 0).Before(von) {
+		return nil
+	}
+	if o.Freq == rrule.MONTHLY && o.Count == 0 && !(beginn.Month() == 2 && beginn.Day() == 29) {
+		if n := (von.Year() - beginn.Year() - 1) / max(1, o.Interval); n > 0 {
+			beginn = beginn.AddDate(n*max(1, o.Interval), 0, 0)
+		}
+	}
+	// Tägliches und Wöchentliches springt gleich in die Nähe des Zeitraums, statt
+	// von einem fernen Beginn an jeden Tag zu zählen.
+	if o.Count == 0 && von.After(beginn) {
+		if tage := map[rrule.Frequency]int{rrule.DAILY: 1, rrule.WEEKLY: 7}[o.Freq] * max(1, o.Interval); tage > 0 {
+			if n := int(von.Sub(beginn).Hours()/24)/tage - 1; n > 0 {
+				beginn = beginn.AddDate(0, 0, n*tage)
+			}
+		}
 	}
 	o.Dtstart = beginn
 	// Ohne Ende suchte eine Regel ohne Treffer bis ins Jahr 9999.
@@ -434,7 +496,18 @@ func vorkommen(regel string, beginn, von, bis time.Time) []time.Time {
 	if err != nil {
 		return nil
 	}
-	return r.Between(von, bis, true)
+	var aus []time.Time
+	naechstes := r.Iterator()
+	for range maxSchritte {
+		t, ok := naechstes()
+		if !ok || t.After(bis) || len(aus) >= maxVorkommen {
+			break
+		}
+		if !t.Before(von) {
+			aus = append(aus, t)
+		}
+	}
+	return aus
 }
 
 // ---------- Schreiben ----------

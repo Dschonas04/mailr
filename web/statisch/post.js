@@ -143,7 +143,7 @@
       el("span", { class: "wahlfeld" }, el("span", { class: "punkt" }), el("input", { type: "checkbox", tabindex: "-1", "aria-label": "Auswählen", ...(auswahl.has(m.id) ? { checked: true } : {}) })),
       el("span", { class: "wer" }, gesendet ? "An: " + m.an : m.absender || "(ohne Absender)"),
       el("span", { class: "wann" }, wann(m.datum)),
-      el("span", { class: "was" }, ...(m.betreff ? stuecke(m.titel) : ["(ohne Betreff)"])),
+      el("span", { class: "was" }, ...(m.betreff === "..." ? ["(verschlüsselter Betreff)"] : m.betreff ? stuecke(m.titel) : ["(ohne Betreff)"])),
       el("span", { class: "marken" }, m.marken & BEANTWORTET ? symbol("reply") : null, m.marken & ANHANG ? symbol("paperclip") : null, stern),
       el("span", { class: "stelle" }, ...stuecke(m.ausschnitt)));
     z.onclick = (e) => {
@@ -503,7 +503,7 @@
   }
   $("s-schloss").onclick = () => {
     if (!schloss && fehlt.length) { scheitert(new Error("Es fehlt der Schlüssel von " + fehlt.join(", "))); return; }
-    if (schloss && brief.geheim && !confirm("Du antwortest auf eine verschlüsselte Mail, ihr Text steht als Zitat darunter. Wirklich offen senden?")) return;
+    if (schloss && brief.geheim && !confirm("Du antwortest auf eine verschlüsselte Mail, ihr Betreff und ihr Text stehen auch in deiner Antwort. Wirklich offen senden?")) return;
     setzeSchutz(!schloss, schild);
   };
   $("s-unterschreiben").onclick = () => { if (!schloss) setzeSchutz(false, !schild); };

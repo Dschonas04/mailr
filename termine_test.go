@@ -6,10 +6,13 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/teambition/rrule-go"
 )
 
 func icsMail(von, betreff, methode, ics string) string {
@@ -97,6 +100,93 @@ func TestVorkommen(t *testing.T) {
 	}
 	if d := time.Since(anfang); d > 3*time.Second {
 		t.Errorf("böse Regeln brauchen %s", d)
+	}
+}
+
+// Aus fremden Mails kommen auch Regeln, die nur Rechenzeit kosten sollen.
+func TestTeureKalender(t *testing.T) {
+	b := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, r := range []string{"FREQ=DAILY", "FREQ=DAILY;COUNT=4000;BYMONTH=2;BYMONTHDAY=30", "FREQ=WEEKLY;INTERVAL=3;BYDAY=MO,TU,WE,TH,FR", "FREQ=YEARLY;BYDAY=MO,TU,WE,TH,FR,SA,SU", "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29;BYDAY=MO"} {
+		anfang := time.Now()
+		for range 20 {
+			vorkommen(r, fruehester, b, b.AddDate(0, 0, 42))
+		}
+		if d := time.Since(anfang) / 20; d > 200*time.Millisecond {
+			t.Errorf("%s: %s", r, d)
+		} else {
+			t.Logf("%s: %s", r, d)
+		}
+	}
+	leer := strings.Repeat("BEGIN:VEVENT\nUID:1\nDTSTART:19000101T100000Z\nRRULE:FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30\nEND:VEVENT\n", 200)
+	jetzt := time.Now()
+	if k, err := liesICS("BEGIN:VCALENDAR\n" + leer + "END:VCALENDAR"); err != nil || len(k.Termine) != 200 || k.Termine[0].Regel != "" || time.Since(jetzt) > 5*time.Second {
+		t.Errorf("30. Februar: %v %s", err, time.Since(jetzt))
+	}
+	// Der Sprung nach vorn darf nichts verschieben
+	start := time.Date(2020, 1, 1, 9, 0, 0, 0, time.UTC)
+	for _, r := range []string{"FREQ=DAILY;INTERVAL=5", "FREQ=WEEKLY;INTERVAL=3;BYDAY=MO,WE,SU", "FREQ=WEEKLY;INTERVAL=2;WKST=SU;BYDAY=SA,SU", "FREQ=DAILY;BYDAY=TU;BYMONTH=1,6", "FREQ=MONTHLY;INTERVAL=5;BYDAY=-1FR", "FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=31"} {
+		o, _ := liesRegel(r, time.UTC)
+		o.Dtstart = start
+		x, _ := rrule.NewRRule(*o)
+		ist, soll := vorkommen(r, start, b, b.AddDate(0, 6, 0)), x.Between(b, b.AddDate(0, 6, 0), true)
+		if len(soll) == 0 || !slices.Equal(ist, soll) {
+			t.Errorf("%s: %v statt %v", r, ist, soll)
+		}
+	}
+	var s strings.Builder
+	s.WriteString("BEGIN:VCALENDAR\nBEGIN:VTIMEZONE\nTZID:X\n")
+	for range 100 {
+		s.WriteString("BEGIN:STANDARD\nDTSTART:00010101T000000\nTZOFFSETTO:+0100\nRRULE:FREQ=YEARLY;BYDAY=MO,TU,WE,TH,FR,SA,SU\nEND:STANDARD\n")
+	}
+	s.WriteString("END:VTIMEZONE\n")
+	for i := range 50 {
+		s.WriteString("BEGIN:VEVENT\nUID:" + zahl64(int64(i)) + "\nDTSTART;TZID=X:20270101T100000\nEXDATE;TZID=X:" + strings.Repeat("20270102T100000,", 2000) + "20270103T100000\nEND:VEVENT\n")
+	}
+	s.WriteString("END:VCALENDAR")
+	anfang := time.Now()
+	k, err := liesICS(s.String())
+	if d := time.Since(anfang); err != nil || len(k.Termine) != 50 || d > 10*time.Second {
+		t.Errorf("%v, %d Termine, %s", err, len(k.Termine), d)
+	} else {
+		t.Logf("Zeitzonen: %s", d)
+	}
+}
+
+func TestAusnahmenVonFremden(t *testing.T) {
+	p := stelleAuf(t)
+	const mira, eva = "Mira <mira@example.com>", "Eva <eva@example.net>"
+	reihe := "SUMMARY:Reihe\r\nDTSTART:20270201T100000Z\r\nRRULE:FREQ=DAILY;COUNT=3"
+	ausnahme := "SUMMARY:Umgeleitet\r\nRECURRENCE-ID:20270202T100000Z\r\nDTSTART:20270202T150000Z"
+	titel := func() string {
+		var s []string
+		for _, x := range p.termine().Termine {
+			s = append(s, x.Titel)
+		}
+		return strings.Join(s, " ")
+	}
+	// Vorab von Eva, dann die Reihe von Mira, dann noch einmal Eva
+	p.kommt(icsMail(eva, "Vorab", "REQUEST", einladung("REQUEST", "r", 0, ausnahme)))
+	p.kommt(icsMail(mira, "Reihe", "REQUEST", einladung("REQUEST", "r", 0, reihe)))
+	p.kommt(icsMail(eva, "Danach", "REQUEST", einladung("REQUEST", "r", 5, ausnahme)))
+	if s := titel(); s != "Reihe Reihe Reihe" {
+		t.Errorf("fremde Ausnahme: %s", s)
+	}
+	p.kommt(icsMail(mira, "Verlegt", "REQUEST", einladung("REQUEST", "r", 1, ausnahme)))
+	if s := titel(); s != "Reihe Umgeleitet Reihe" {
+		t.Errorf("eigene Ausnahme: %s", s)
+	}
+
+	// Selbst angelegte Reihen ändert keine Mail
+	p.ruf("POST", "/api/termine", obj{"titel": "Meins", "beginn": "2027-05-01T10:00", "ende": "2027-05-01T11:00", "zone": "UTC", "regel": "FREQ=DAILY;COUNT=2"}, nil)
+	var uid string
+	for _, x := range p.termine().Termine {
+		if x.Titel == "Meins" {
+			uid = x.UID
+		}
+	}
+	p.kommt(icsMail(mira, "Fremd", "REQUEST", einladung("REQUEST", uid, 3, strings.ReplaceAll(ausnahme, "202702", "202705"))))
+	if s := titel(); strings.Count(s, "Umgeleitet") != 1 || strings.Count(s, "Meins") != 2 {
+		t.Errorf("eigene Reihe geändert: %s", s)
 	}
 }
 

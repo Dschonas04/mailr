@@ -174,7 +174,7 @@ func (s *Speicher) uebernimm(besitzer string, konto uint32, n Nachricht, vonHand
 		if err != nil {
 			continue
 		}
-		for _, t := range kal.Termine {
+		for _, t := range kal.Termine[:min(len(kal.Termine), maxJeMail)] {
 			t.Quelle, t.Konto, t.Von, t.Mail = "mail", konto, von, n.Kennung
 			if err := s.uebernimmTermin(besitzer, kal.Methode, t, eigen, vonHand); err != nil {
 				return err
@@ -219,15 +219,52 @@ func (s *Speicher) uebernimmTermin(besitzer, methode string, t Termin, eigen map
 	}
 	neu := t
 	weg := false
+	darf := func(x Termin) bool {
+		return x.Quelle != "selbst" && t.Von != "" && (t.Von == x.Von || t.Von == x.Organisator.Adresse)
+	}
+	if t.RID != 0 {
+		// Eine Ausnahme ändert die Reihe: dafür gilt dieselbe Frage wie für sie selbst.
+		reihe, err := s.termineRoh(besitzer, "uid=? AND rid=0", t.UID)
+		if err != nil {
+			return err
+		}
+		if len(reihe) > 0 {
+			if !darf(reihe[0].Termin) {
+				return nil
+			}
+			weg = reihe[0].weg && !vonHand
+		}
+	} else if alt == nil {
+		// Ausnahmen, die jemand anders vorab geschickt hat, gehören nicht dazu.
+		andere, err := s.termineRoh(besitzer, "uid=? AND rid<>0", t.UID)
+		if err != nil {
+			return err
+		}
+		for _, x := range andere {
+			if x.Von != t.Von {
+				if _, err := s.db.Exec("DELETE FROM termine WHERE id=?", x.ID); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	if alt == nil && t.Regel != "" && !vonHand {
+		var n int
+		if err := s.db.QueryRow(`SELECT COUNT(*) FROM termine WHERE besitzer=? AND inhalt->>'quelle'='mail' AND inhalt->>'regel'<>'' AND COALESCE(inhalt->>'antwort','')=''`, besitzer).Scan(&n); err != nil {
+			return err
+		}
+		if n >= maxReihen {
+			return errors.New("zu viele unbeantwortete Reihen im Kalender, weitere nur von Hand")
+		}
+	}
 	if alt != nil {
-		darf := alt.Quelle != "selbst" && t.Von != "" && (t.Von == alt.Von || t.Von == alt.Organisator.Adresse)
-		if !darf {
+		if !darf(alt.Termin) {
 			return nil
 		}
 		if t.Folge < alt.Folge || t.Folge == alt.Folge && t.Stempel < alt.Stempel {
 			return nil
 		}
-		weg = alt.weg && !vonHand && t.Folge == alt.Folge
+		weg = weg || alt.weg && !vonHand && t.Folge == alt.Folge
 		neu.Antwort = alt.Antwort
 		if neu.Beginn != alt.Beginn || neu.Ende != alt.Ende || neu.Regel != alt.Regel {
 			neu.Antwort = "" // zur neuen Zeit hat noch niemand zugesagt
@@ -514,8 +551,8 @@ func (a *App) apiTerminSpeichern(w http.ResponseWriter, r *http.Request, b strin
 	anders := t.Beginn != beginn.Unix() || t.Ende != ende.Unix()
 	t.Beginn, t.Ende, t.Regel = beginn.Unix(), ende.Unix(), strings.ToUpper(strings.TrimSpace(p.Regel))
 	if t.Regel != "" {
-		if _, err := liesRegel(t.Regel, t.ort()); err != nil {
-			fehler(w, err)
+		if !trifft(t.Regel, beginn) {
+			fehler(w, errors.New("Diese Wiederholung kann Mailr nicht"))
 			return
 		}
 	}

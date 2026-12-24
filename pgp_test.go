@@ -14,6 +14,7 @@ import (
 
 	"github.com/ProtonMail/go-crypto/openpgp"
 	"github.com/ProtonMail/go-crypto/openpgp/armor"
+	"github.com/ProtonMail/go-crypto/openpgp/packet"
 )
 
 func testBund(t *testing.T, namen ...string) []Schluessel {
@@ -50,6 +51,9 @@ func TestPGPHinUndZurueck(t *testing.T) {
 		zu, err := schuetze(roh, []Schluessel{ada, offen(mira)}, k.Adresse, an, true)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if bytes.Contains(zu, []byte("Pr=C3")) || bytes.Contains(zu, []byte("Prüfung")) || !bytes.Contains(zu, []byte("\r\nSubject: ...\r\n")) {
+			t.Error("Betreff steht außen")
 		}
 		if bytes.Contains(zu, []byte("Geheimer")) || bytes.Contains(zu, []byte("bersicht")) {
 			t.Error("Klartext in der verschlüsselten Mail")
@@ -205,8 +209,12 @@ func TestPGPOberflaeche(t *testing.T) {
 	if c, x := p.sendeBrief(Brief{Konto: p.k.ID, An: "mira@example.com", Betreff: "Verschlossen", Text: "Kennwort Zitronenfalter", Verschluesselt: true}); c != 200 {
 		t.Fatal(c, x)
 	}
-	p.bis("angekommen", func() bool { return len(p.finde("betreff:verschlossen in:eingang")) == 1 })
-	if a = hole("betreff:verschlossen"); a.PGP == nil || !a.PGP.Verschluesselt || a.PGP.Unterschrift != "gut" || !strings.Contains(a.Text, "Zitronenfalter") {
+	const verschlossen = "in:eingang datei:encrypted"
+	p.bis("angekommen", func() bool { return len(p.finde(verschlossen)) == 1 })
+	if m := p.eine(verschlossen); m.Betreff != "..." {
+		t.Errorf("Betreff in der Liste: %s", m.Betreff)
+	}
+	if a = hole(verschlossen); a.PGP == nil || !a.PGP.Verschluesselt || a.PGP.Unterschrift != "gut" || !strings.Contains(a.Text, "Zitronenfalter") {
 		t.Fatalf("%+v", a)
 	}
 	if n := len(p.finde("zitronenfalter")); n != 0 {
@@ -220,7 +228,7 @@ func TestPGPOberflaeche(t *testing.T) {
 	}
 	p.ruf("POST", "/api/pgp/"+itoa(l[0].ID)+"/geheim", obj{"kennwort": "lang genug 123"}, &s)
 	p.ruf("DELETE", "/api/pgp/"+itoa(l[0].ID), nil, nil)
-	if a = hole("betreff:verschlossen"); a.PGP.Fehler == "" || strings.Contains(a.Text, "Zitronenfalter") {
+	if a = hole(verschlossen); a.PGP.Fehler == "" || strings.Contains(a.Text, "Zitronenfalter") {
 		t.Errorf("ohne Schlüssel lesbar: %+v", a)
 	}
 	if c := p.ruf("POST", "/api/pgp/einlesen", obj{"text": s.Text, "kennwort": "falsch"}, nil); c != 400 {
@@ -229,7 +237,7 @@ func TestPGPOberflaeche(t *testing.T) {
 	if c := p.ruf("POST", "/api/pgp/einlesen", obj{"text": s.Text, "kennwort": "lang genug 123"}, nil); c != 200 {
 		t.Fatalf("einlesen: %d", c)
 	}
-	if a = hole("betreff:verschlossen"); !strings.Contains(a.Text, "Zitronenfalter") {
+	if a = hole(verschlossen); !strings.Contains(a.Text, "Zitronenfalter") {
 		t.Errorf("nach dem Einlesen: %+v", a)
 	}
 }
@@ -323,5 +331,84 @@ func TestPGPDatei(t *testing.T) {
 	k, err := openpgp.ReadArmoredKeyRing(bytes.NewReader(b))
 	if err != nil || k[0].PrivateKey != nil {
 		t.Errorf("öffentlicher Schlüssel: %v", err)
+	}
+}
+
+func TestPGPFalscheAbsender(t *testing.T) {
+	l := testBund(t, "ada@example.org", "eva@example.net")
+	k := Konto{Adresse: "eva@example.net"}
+	roh, an, _ := Brief{An: "ada@example.org", Betreff: "x", Text: "geheim"}.baue(k, nil)
+	unt, err := schuetze(roh, l, k.Adresse, an, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, st := oeffnePGP(unt, l); st.Unterschrift != "gut" {
+		t.Fatalf("%+v", st)
+	}
+	// Zwei From-Zeilen oder zwei Adressen: angezeigt würde vielleicht die andere
+	for _, vorn := range []string{"From: Ada <ada@example.org>\r\n", "FROM : ada@example.org\r\n"} {
+		if _, st := oeffnePGP(append([]byte(vorn), unt...), l); st.Unterschrift != "fremd" {
+			t.Errorf("%q: %+v", vorn, st)
+		}
+		if _, st := oeffnePGP(bytes.Replace(unt, []byte("Subject:"), []byte(vorn+"Subject:"), 1), l); st.Unterschrift != "fremd" {
+			t.Errorf("%q dahinter: %+v", vorn, st)
+		}
+	}
+	zwei := bytes.Replace(unt, []byte("<eva@example.net>\r\n"), []byte("<eva@example.net>, ada@example.org\r\n"), 1)
+	if _, st := oeffnePGP(zwei, l); st.Unterschrift != "fremd" {
+		t.Errorf("zwei Adressen: %+v", st)
+	}
+
+	// Offenes, das sich als verschlüsselt ausgibt
+	var b bytes.Buffer
+	a, _ := armor.Encode(&b, "PGP MESSAGE", nil)
+	w, _ := openpgp.Sign(a, l[1].e, nil, pgpKonfig())
+	_, _ = w.Write([]byte("Content-Type: text/plain\r\n\r\noffen"))
+	w.Close()
+	a.Close()
+	mail := "From: eva@example.net\r\nContent-Type: multipart/encrypted; protocol=\"application/pgp-encrypted\"; boundary=q\r\n\r\n--q\r\nContent-Type: application/pgp-encrypted\r\n\r\nVersion: 1\r\n--q\r\nContent-Type: application/octet-stream\r\n\r\n" + b.String() + "\r\n--q--\r\n"
+	if _, st := oeffnePGP([]byte(mail), l); st == nil || st.Fehler == "" || st.Unterschrift != "" {
+		t.Errorf("nur unterschrieben: %+v", st)
+	}
+
+	// Zwei Unterschriften: vorn die Kennung von Ada, gültig ist nur die von Eva
+	kopf, inhalt := teileKopf(unt)
+	_, p := artVon(kopf)
+	teile := rohTeile(inhalt, p["boundary"])
+	var ada, eva, beide bytes.Buffer
+	_ = openpgp.DetachSign(&ada, l[0].e, strings.NewReader("etwas anderes"), pgpKonfig())
+	_ = openpgp.DetachSign(&eva, l[1].e, bytes.NewReader(teile[0]), pgpKonfig())
+	beide.Write(ada.Bytes())
+	beide.Write(eva.Bytes())
+	doppelt := "From: ada@example.org\r\nContent-Type: multipart/signed; protocol=\"application/pgp-signature\"; boundary=q\r\n\r\n--q\r\n" + string(teile[0]) +
+		"\r\n--q\r\nContent-Type: application/pgp-signature\r\nContent-Transfer-Encoding: base64\r\n\r\n" + base64.StdEncoding.EncodeToString(beide.Bytes()) + "\r\n--q--\r\n"
+	if _, st := oeffnePGP([]byte(doppelt), l); st == nil || st.Unterschrift == "gut" {
+		t.Errorf("fremde Kennung vorn: %+v", st)
+	}
+
+	// Ein mitgeschickter Schlüssel gilt nur für den Absender
+	bank, _ := openpgp.NewEntity("Eva", "", "eva@example.net", pgpKonfig())
+	if err := bank.AddUserId("Bank", "", "service@bank.example", pgpKonfig()); err != nil {
+		t.Fatal(err)
+	}
+	if s := schluesselAus(bank); len(s.Adressen) != 2 {
+		t.Fatalf("%+v", s)
+	}
+	bund := []Schluessel{schluesselAus(bank)}
+	bund[0].Eigen = true
+	mit, err := schuetze(roh, bund, "eva@example.net", an, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	neu := schluesselIn(mit, liesNachricht(mit))
+	if len(neu) != 1 || strings.Join(schluesselAus(neu[0]).Adressen, " ") != "eva@example.net" {
+		t.Errorf("übernommen: %+v", neu)
+	}
+	var fertig bytes.Buffer
+	if err := neu[0].Serialize(&fertig); err != nil {
+		t.Fatal(err)
+	}
+	if e, err := openpgp.ReadEntity(packet.NewReader(&fertig)); err != nil || len(e.Identities) != 1 {
+		t.Errorf("gespeichert: %v %+v", err, e)
 	}
 }

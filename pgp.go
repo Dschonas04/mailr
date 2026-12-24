@@ -19,8 +19,10 @@ import (
 
 	"github.com/ProtonMail/go-crypto/openpgp"
 	"github.com/ProtonMail/go-crypto/openpgp/armor"
+	pgperr "github.com/ProtonMail/go-crypto/openpgp/errors"
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
 	"github.com/emersion/go-message"
+	gomail "github.com/emersion/go-message/mail"
 )
 
 // OpenPGP nach RFC 3156. Private Schlüssel liegen wie die Passwörter
@@ -262,6 +264,24 @@ type PGPStand struct {
 	Schluessel   string `json:"schluessel,omitempty"` // Fingerabdruck oder Kennung
 }
 
+// einAbsender ist die Adresse aus From. Bei mehreren From-Zeilen oder Adressen
+// ist sie leer: sonst gälte die Unterschrift für die eine und angezeigt würde
+// die andere.
+func einAbsender(roh []byte) string {
+	kopf, _ := teileKopf(roh)
+	n := 0
+	for _, f := range kopf {
+		if feldname(f) == "from" {
+			n++
+		}
+	}
+	h := gomail.Header{Header: oeffne(roh).Header}
+	if l, err := h.AddressList("From"); err == nil && n == 1 && len(l) == 1 {
+		return strings.ToLower(l[0].Address)
+	}
+	return ""
+}
+
 func (st *PGPStand) unterschrieben(l []Schluessel, von string, wer *openpgp.Entity, kennung uint64, err error) {
 	st.Schluessel = fmt.Sprintf("%016X", kennung)
 	if wer == nil {
@@ -275,7 +295,7 @@ func (st *PGPStand) unterschrieben(l []Schluessel, von string, wer *openpgp.Enti
 	}
 	st.Unterschrift = "fremd"
 	for _, s := range l {
-		if s.Fingerabdr == st.Schluessel && slices.Contains(s.Adressen, von) {
+		if von != "" && s.Fingerabdr == st.Schluessel && slices.Contains(s.Adressen, von) {
 			st.Unterschrift, st.Geprueft = "gut", s.Geprueft
 		}
 	}
@@ -287,13 +307,7 @@ func (st *PGPStand) unterschrieben(l []Schluessel, von string, wer *openpgp.Enti
 func oeffnePGP(roh []byte, l []Schluessel) ([]byte, *PGPStand) {
 	kopf, inhalt := teileKopf(roh)
 	art, param := artVon(kopf)
-	von := ""
-	for _, f := range kopf {
-		if feldname(f) == "from" {
-			_, w, _ := strings.Cut(f, ":")
-			von = adresse(strings.TrimSpace(strings.ReplaceAll(w, "\r\n", "")))
-		}
-	}
+	von := einAbsender(roh)
 	var geheim []byte
 	alsText := false
 	switch {
@@ -329,6 +343,10 @@ func oeffnePGP(roh []byte, l []Schluessel) ([]byte, *PGPStand) {
 		}
 		return roh, st
 	}
+	if !m.IsEncrypted {
+		// Offenes in der Hülle einer verschlüsselten Mail: nicht als geheim ausgeben
+		return roh, &PGPStand{Verschluesselt: true, Fehler: "Die Mail gibt sich als verschlüsselt aus, ist es aber nicht"}
+	}
 	klar, err := io.ReadAll(io.LimitReader(m.UnverifiedBody, maxKlartext+1))
 	if err != nil || len(klar) > maxKlartext {
 		// Ohne gültige Prüfsumme könnte der Inhalt verändert sein: nichts zeigen
@@ -340,7 +358,11 @@ func oeffnePGP(roh []byte, l []Schluessel) ([]byte, *PGPStand) {
 		if m.SignedBy != nil {
 			wer = m.SignedBy.Entity
 		}
-		st.unterschrieben(l, von, wer, m.SignedByKeyId, m.SignatureError)
+		sigErr := m.SignatureError
+		if sigErr == nil && m.Signature == nil {
+			sigErr = errors.New("Unterschrift fehlt")
+		}
+		st.unterschrieben(l, von, wer, m.SignedByKeyId, sigErr)
 	}
 	if alsText {
 		var b bytes.Buffer
@@ -377,13 +399,15 @@ func pruefeUnterschrift(kopf []string, inhalt []byte, grenze, von string, l []Sc
 			kennung = *s.IssuerKeyId
 		}
 	}
-	var wer *openpgp.Entity
-	if k := ring(l).KeysById(kennung); len(k) > 0 {
-		wer = k[0].Entity
-	}
 	// Unterschrieben ist die Fassung mit CRLF
 	klar := bytes.ReplaceAll(bytes.ReplaceAll(t[0], []byte("\r\n"), []byte("\n")), []byte("\n"), []byte("\r\n"))
-	_, err := openpgp.CheckDetachedSignature(ring(l), bytes.NewReader(klar), bytes.NewReader(b), pgpKonfig())
+	// Wer unterschrieben hat, sagt nur die geprüfte Unterschrift selbst. Die
+	// Kennung oben dient der Anzeige: es können mehrere Unterschriften darin stehen.
+	wer, err := openpgp.CheckDetachedSignature(ring(l), bytes.NewReader(klar), bytes.NewReader(b), pgpKonfig())
+	if err != nil && wer == nil && !errors.Is(err, pgperr.ErrUnknownIssuer) {
+		st.Unterschrift, st.Schluessel = "falsch", fmt.Sprintf("%016X", kennung)
+		return setzeEin(kopf, t[0])
+	}
 	st.unterschrieben(l, von, wer, kennung, err)
 	return setzeEin(kopf, t[0])
 }
@@ -406,7 +430,14 @@ func schuetze(roh []byte, l []Schluessel, von string, an []string, verschluessel
 	var aussen, innen bytes.Buffer
 	for _, f := range kopf {
 		if n := feldname(f); strings.HasPrefix(n, "content-") {
+			if n == "content-type" && verschluesseln {
+				f += ";\r\n protected-headers=\"v1\""
+			}
 			innen.WriteString(f + "\r\n")
+		} else if n == "subject" && verschluesseln {
+			// Der Betreff steht nur im verschlüsselten Teil, wie bei Thunderbird
+			innen.WriteString(f + "\r\n")
+			aussen.WriteString("Subject: ...\r\n")
 		} else if n != "mime-version" {
 			aussen.WriteString(f + "\r\n")
 		}
@@ -474,7 +505,10 @@ func crlf(s string) string {
 // Anhang oder in der Kopfzeile Autocrypt.
 func schluesselIn(roh []byte, n Nachricht) []*openpgp.Entity {
 	var alle openpgp.EntityList
-	von := adresse(n.Von)
+	von := einAbsender(roh)
+	if von == "" {
+		return nil
+	}
 	for _, a := range n.Anhaenge {
 		if (a.Typ == "application/pgp-keys" || strings.HasSuffix(strings.ToLower(a.Name), ".asc")) && a.Groesse < 1<<20 && len(alle) < 20 {
 			if _, b, ok := holeAnhang(roh, a.Nr); ok {
@@ -499,6 +533,16 @@ func schluesselIn(roh []byte, n Nachricht) []*openpgp.Entity {
 	}
 	var aus []*openpgp.Entity
 	for _, e := range alle {
+		// Der Schlüssel gilt nur für den Absender. Weitere Adressen darin könnte
+		// jeder behaupten, etwa die der Bank.
+		for name, i := range e.Identities {
+			if i.UserId == nil || !strings.EqualFold(i.UserId.Email, von) {
+				delete(e.Identities, name)
+			}
+		}
+		if len(e.Identities) == 0 {
+			continue
+		}
 		if s := schluesselAus(e); slices.Contains(s.Adressen, von) && !s.Abgelaufen && e.PrivateKey == nil &&
 			!slices.ContainsFunc(aus, func(x *openpgp.Entity) bool { return fingerabdruck(x) == s.Fingerabdr }) {
 			aus = append(aus, e)
@@ -694,9 +738,17 @@ func (a *App) apiMailSchluessel(w http.ResponseWriter, r *http.Request, b string
 		fehler(w, err)
 		return
 	}
-	l := schluesselIn(roh, n)
+	bund, err := a.sp.schluessel(b)
+	if err != nil {
+		fehler(w, err)
+		return
+	}
+	// Schon bekannte bleiben, wie sie sind.
+	l := slices.DeleteFunc(schluesselIn(roh, n), func(e *openpgp.Entity) bool {
+		return slices.ContainsFunc(bund, func(s Schluessel) bool { return s.Fingerabdr == fingerabdruck(e) })
+	})
 	if len(l) == 0 {
-		fehler(w, errors.New("Die Mail enthält keinen Schlüssel des Absenders"))
+		fehler(w, errors.New("Die Mail enthält keinen neuen Schlüssel des Absenders"))
 		return
 	}
 	for _, e := range l {

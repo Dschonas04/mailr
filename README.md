@@ -80,7 +80,7 @@ Under settings, Mailr creates a secret address that phones and other calendars c
 Create an OpenPGP key under settings or import your own. The lock in the compose window appears once your sender address has a key, and works once there is a key for every recipient. Mailr offers to adopt a sender's key when a message brings one along. Compare the fingerprint by phone before you rely on it.
 
 - Private keys are stored encrypted with `MAILR_SCHLUESSEL`. Decryption happens on the server, so whoever runs it can read along. On your own computer that is only you.
-- Subject, sender, recipients and time stay visible. Drafts are stored unencrypted.
+- Sender, recipients and time stay visible, the subject is encrypted. Drafts are stored unencrypted.
 - Search and assistants only see the header of encrypted messages.
 - S/MIME is not supported.
 

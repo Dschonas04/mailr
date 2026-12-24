@@ -81,7 +81,7 @@ Unter Einstellungen erstellt Mailr eine geheime Adresse, die Handys und andere K
 Unter Einstellungen einen OpenPGP-Schlüssel anlegen oder den eigenen einlesen. Das Schloss im Schreibfenster erscheint, wenn die Absenderadresse einen Schlüssel hat, und geht, wenn für alle Empfänger einer da ist. Bringt eine Mail den Schlüssel ihres Absenders mit, bietet Mailr an, ihn zu übernehmen. Vergleiche den Fingerabdruck am Telefon, bevor du dich darauf verlässt.
 
 - Geheime Schlüssel liegen mit `MAILR_SCHLUESSEL` verschlüsselt in der Datenbank. Entschlüsselt wird auf dem Server, wer ihn betreibt, kann also mitlesen. Auf dem eigenen Rechner bist das nur du.
-- Betreff, Absender, Empfänger und Zeit bleiben sichtbar. Entwürfe liegen unverschlüsselt.
+- Absender, Empfänger und Zeit bleiben sichtbar, der Betreff ist verschlüsselt. Entwürfe liegen unverschlüsselt.
 - Suche und KI-Zugang sehen von verschlüsselten Mails nur den Kopf.
 - S/MIME gibt es nicht.
 
