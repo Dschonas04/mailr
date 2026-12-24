@@ -330,28 +330,61 @@ func (a *Abgleich) sitzung(ctx context.Context, p *Postfach) error {
 			alles = true
 			continue
 		}
-		warte, err := c.Idle()
-		if err != nil {
-			return err
-		}
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-c.Closed():
-			return errors.New("Verbindung beendet")
-		case <-neues:
-		case <-p.anstoss:
-			alles = true
-		case <-time.After(abfrageAlle):
-			alles = true
-		}
-		if err := warte.Close(); err != nil {
-			return err
-		}
-		if err := warte.Wait(); err != nil {
+		if alles, err = a.warte(ctx, c, p, neues); err != nil || ctx.Err() != nil {
 			return err
 		}
 	}
+}
+
+const nachfrage = 3 * time.Second
+
+// warte liegt per IDLE auf der Lauer, bis es etwas zu holen gibt. alles sagt,
+// ob dann alle Ordner dran sind oder nur der Eingang.
+//
+// Was zwischen dem Abgleich und dem Beginn von IDLE eintrifft, muss ein Server
+// nicht von selbst melden, wohl aber nach dem nächsten Befehl. Deshalb ein
+// NOOP davor und das erste IDLE nur kurz.
+func (a *Abgleich) warte(ctx context.Context, c *imapclient.Client, p *Postfach, neues chan struct{}) (alles bool, err error) {
+	if err := c.Noop().Wait(); err != nil {
+		return false, err
+	}
+	for _, dauer := range []time.Duration{nachfrage, abfrageAlle} {
+		select {
+		case <-neues:
+			return false, nil
+		default:
+		}
+		idle, err := c.Idle()
+		if err != nil {
+			return false, err
+		}
+		da := false
+		uhr := time.NewTimer(dauer)
+		select {
+		case <-ctx.Done():
+			uhr.Stop()
+			return false, nil
+		case <-c.Closed():
+			uhr.Stop()
+			return false, errors.New("Verbindung beendet")
+		case <-neues:
+			da = true
+		case <-p.anstoss:
+			da, alles = true, true
+		case <-uhr.C:
+		}
+		uhr.Stop()
+		if err := idle.Close(); err != nil {
+			return false, err
+		}
+		if err := idle.Wait(); err != nil {
+			return false, err
+		}
+		if da {
+			return alles, nil
+		}
+	}
+	return true, nil
 }
 
 var rollenAttr = map[imap.MailboxAttr]string{imap.MailboxAttrSent: Gesendet, imap.MailboxAttrDrafts: Entwuerfe,

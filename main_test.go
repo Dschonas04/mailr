@@ -254,6 +254,20 @@ func TestAenderungenVomServer(t *testing.T) {
 	})
 }
 
+// Mails, die genau dann eintreffen, wenn der Abgleich endet, dürfen nicht bis
+// zur nächsten Abfrage liegen bleiben.
+func TestMailInDerLueckeVorDemWarten(t *testing.T) {
+	p := stelleAuf(t)
+	for i := range 25 {
+		b := beispiel{ordner: "INBOX", nr: 5000 + i, von: "L <l@example.org>", betreff: "Lückenmail", text: "x"}
+		if err := p.post.Lege("INBOX", b.roh(), time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Duration(i) * 200 * time.Microsecond)
+	}
+	p.bis("alle da", func() bool { return len(p.finde("lückenmail")) == 25 })
+}
+
 func TestAktionenWirkenAufDemServer(t *testing.T) {
 	p := stelleAuf(t, beispiele()...)
 	m := p.eine("suppen")
