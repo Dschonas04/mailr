@@ -102,7 +102,7 @@
       const gefragt = $("suche").value.trim() !== "";
       $("sortierung").hidden = !gefragt;
       $("anzahl").textContent = gesamt.toLocaleString("de-DE") + (gefragt ? " Treffer, " + dauer(f.mikros) : gesamt === 1 ? " Mail" : " Mails");
-      $("hinweise").hidden = !f.hinweise || !f.hinweise.length;
+      $("hinweise").hidden = !konten.length || !f.hinweise || !f.hinweise.length;
       $("hinweise").textContent = (f.hinweise || []).join(". ");
       const oben = liste.scrollTop;
       zeichneListe();
