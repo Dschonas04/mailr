@@ -58,7 +58,10 @@ function starteDienst(port) {
         const wo = "http://127.0.0.1:" + m[1];
         // Nur das eigene Fenster kennt den Schlüssel, und er geht nur an diese Adresse.
         session.defaultSession.webRequest.onBeforeSendHeaders({ urls: [wo + "/*"] }, (a, weiter) => {
-          weiter({ requestHeaders: { ...a.requestHeaders, "X-Mailr-Lokal": token } });
+          // Eine fremde Seite in einem Fenster bekäme den Schlüssel nicht mit.
+          const oben = a.webContents ? herkunft(a.webContents.getURL()) : wo;
+          const eigen = a.resourceType === "mainFrame" || oben === wo;
+          weiter({ requestHeaders: eigen ? { ...a.requestHeaders, "X-Mailr-Lokal": token } : a.requestHeaders });
         });
         ok({ wo, port: Number(m[1]) });
       }
@@ -90,6 +93,29 @@ const herkunft = (u) => { try { return new URL(u).origin; } catch { return ""; }
 
 function hinaus(u) { if (/^(https?|mailto):/i.test(u)) shell.openExternal(u); }
 
+// Nur der Quelltext einer Mail öffnet ein eigenes Fenster, alles andere der Browser.
+const istQuelltext = (u) => { try { const x = new URL(u); return !!ziel && x.origin === herkunft(ziel) && /^\/api\/mail\/\d+\/quelle$/.test(x.pathname); } catch { return false; } };
+
+// Gilt für jedes Fenster, auch für solche, die eine Seite selbst öffnet.
+app.on("web-contents-created", (_e, c) => {
+  c.setWindowOpenHandler(({ url }) => {
+    if (istQuelltext(url)) return { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, webPreferences: { preload: undefined, sandbox: true, contextIsolation: true, nodeIntegration: false } } };
+    hinaus(url);
+    return { action: "deny" };
+  });
+  const pruefe = (ev, u) => {
+    const haupt = fenster && c === fenster.webContents;
+    if (haupt && ziel && herkunft(u) === herkunft(ziel)) return;
+    // Mit Server führt die Anmeldung zum Anbieter und zurück.
+    if (haupt && lies().modus === "server" && u.startsWith("https:")) return;
+    ev.preventDefault();
+    if (haupt) hinaus(u);
+  };
+  c.on("will-navigate", pruefe);
+  c.on("will-redirect", (ev, u) => { if (ev.isMainFrame !== false) pruefe(ev, u); });
+  c.on("will-attach-webview", (ev) => ev.preventDefault());
+});
+
 function neuesFenster() {
   const e = lies().fenster || {};
   fenster = new BrowserWindow({ width: e.width || 1320, height: e.height || 860, x: e.x, y: e.y, minWidth: 420, minHeight: 420, title: "Mailr",
@@ -97,19 +123,6 @@ function neuesFenster() {
   const w = fenster;
   w.on("close", () => aendere({ fenster: w.getNormalBounds() }));
   w.on("closed", () => { fenster = null; });
-  w.webContents.setWindowOpenHandler(({ url }) => {
-    // Quelltext einer Mail im eigenen Fenster, alles andere im Browser
-    if (ziel && herkunft(url) === herkunft(ziel)) return { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, webPreferences: { preload: undefined, sandbox: true } } };
-    hinaus(url);
-    return { action: "deny" };
-  });
-  w.webContents.on("will-navigate", (ev, u) => {
-    if (herkunft(u) === herkunft(ziel)) return;
-    // Mit Server führt die Anmeldung zum Anbieter und zurück.
-    if (lies().modus === "server" && u.startsWith("https:")) return;
-    ev.preventDefault();
-    hinaus(u);
-  });
   w.webContents.on("did-fail-load", (_e, code, text, u, haupt) => {
     if (haupt && code !== -3) einrichtung(herkunft(u) + " ist nicht erreichbar (" + text + ")");
   });

@@ -94,6 +94,7 @@ func main() {
 			log.Fatal(err)
 		}
 	}
+	nurEntfernte.Store(!*lokal && !*demo)
 	konten, err := sp.konten("1")
 	if err != nil {
 		log.Fatal(err)

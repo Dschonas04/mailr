@@ -134,8 +134,7 @@ func smtpVerbinde(ctx context.Context, k Konto) (*smtp.Client, error) {
 	conf := &tls.Config{ServerName: k.SMTPHost, MinVersion: tls.VersionTLS12}
 	var c *smtp.Client
 	var err error
-	d := net.Dialer{Timeout: 15 * time.Second}
-	roh, err := d.DialContext(ctx, "tcp", ziel)
+	roh, err := waehler().DialContext(ctx, "tcp", ziel)
 	if err != nil {
 		return nil, fmt.Errorf("%s nicht erreichbar: %w", ziel, err)
 	}

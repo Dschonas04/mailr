@@ -1,15 +1,12 @@
 package main
 
 import (
-	"context"
 	"embed"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log"
 	"mime"
-	"net"
 	"net/http"
 	"slices"
 	"strconv"
@@ -548,30 +545,14 @@ func (a *App) apiVorschlag(w http.ResponseWriter, r *http.Request, _ string) {
 	gib(w, obj{"konto": k, "hinweis": hinweis}, nil)
 }
 
-// zielErlaubt hält Postfächer von Diensten fern, die nur auf dem Server selbst
-// oder in seinem Netzabschnitt lauschen. Mailserver im eigenen LAN bleiben
-// möglich, dann aber nur auf den Ports für Mail.
-func (a *App) zielErlaubt(ctx context.Context, k Konto) error {
-	if a.lokal || a.sso.Notaus() {
+// zielErlaubt lässt nur Ports für Mail zu. Welche Adressen gesperrt sind,
+// prüft waehler beim Verbinden. Mailserver im eigenen LAN bleiben möglich.
+func (a *App) zielErlaubt(k Konto) error {
+	if !nurEntfernte.Load() {
 		return nil
 	}
-	for _, z := range []struct {
-		host  string
-		port  int
-		ports []int
-	}{{k.IMAPHost, k.IMAPPort, []int{143, 993}}, {k.SMTPHost, k.SMTPPort, []int{25, 465, 587, 2525}}} {
-		if !slices.Contains(z.ports, z.port) {
-			return fmt.Errorf("Port %d ist kein üblicher Port für Mail", z.port)
-		}
-		ips, err := net.DefaultResolver.LookupIPAddr(ctx, z.host)
-		if err != nil {
-			return fmt.Errorf("%s ist nicht bekannt", z.host)
-		}
-		for _, ip := range ips {
-			if ip.IP.IsLoopback() || ip.IP.IsUnspecified() || ip.IP.IsLinkLocalUnicast() || ip.IP.IsMulticast() {
-				return fmt.Errorf("%s zeigt auf eine gesperrte Adresse", z.host)
-			}
-		}
+	if !slices.Contains([]int{143, 993}, k.IMAPPort) || !slices.Contains([]int{25, 465, 587, 2525}, k.SMTPPort) {
+		return errors.New("Erlaubt sind die Ports 143 und 993 für IMAP, 25, 465, 587 und 2525 für SMTP")
 	}
 	return nil
 }
@@ -607,7 +588,7 @@ func (a *App) apiKontoSpeichern(w http.ResponseWriter, r *http.Request, b string
 		fehler(w, errors.New("Das Passwort fehlt"))
 		return
 	}
-	if err := a.zielErlaubt(r.Context(), k); err != nil {
+	if err := a.zielErlaubt(k); err != nil {
 		fehler(w, err)
 		return
 	}

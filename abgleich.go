@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"time"
 
 	"mailr/suche"
@@ -177,9 +179,36 @@ var (
 	errAngehalten = errors.New("Das Konto ist angehalten")
 )
 
+// nurEntfernte verbietet Mailservern auf diesem Rechner. Gesetzt, sobald sich
+// Leute aus der Ferne anmelden; im Programm auf dem Schreibtisch nicht.
+var nurEntfernte atomic.Bool
+
+func gesperrteIP(ip net.IP) bool {
+	return ip == nil || ip.IsLoopback() || ip.IsUnspecified() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast()
+}
+
+// waehler prüft die Adresse erst beim Verbinden: ein Name könnte beim Anlegen
+// des Kontos auf eine andere Adresse gezeigt haben als später.
+func waehler() *net.Dialer {
+	return &net.Dialer{Timeout: 15 * time.Second, KeepAlive: time.Minute, Control: func(_, ziel string, _ syscall.RawConn) error {
+		if !nurEntfernte.Load() {
+			return nil
+		}
+		host, _, err := net.SplitHostPort(ziel)
+		if err != nil {
+			return err
+		}
+		host, _, _ = strings.Cut(host, "%")
+		if gesperrteIP(net.ParseIP(host)) {
+			return errors.New("diese Adresse ist gesperrt")
+		}
+		return nil
+	}}
+}
+
 func verbinde(ctx context.Context, k Konto, h *imapclient.UnilateralDataHandler) (*imapclient.Client, error) {
 	ziel := net.JoinHostPort(k.IMAPHost, strconv.Itoa(k.IMAPPort))
-	o := &imapclient.Options{UnilateralDataHandler: h, Dialer: &net.Dialer{Timeout: 15 * time.Second, KeepAlive: time.Minute},
+	o := &imapclient.Options{UnilateralDataHandler: h, Dialer: waehler(),
 		TLSConfig: &tls.Config{ServerName: k.IMAPHost, MinVersion: tls.VersionTLS12}}
 	var c *imapclient.Client
 	var err error

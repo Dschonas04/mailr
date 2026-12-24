@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -494,16 +495,52 @@ func TestGeloeschtesKontoVerliertAlles(t *testing.T) {
 
 func TestGesperrteZiele(t *testing.T) {
 	p := stelleAuf(t)
-	p.a.sso = sso.NeuesSSO("Mailr", filepath.Join(t.TempDir(), "sso.json"), "GIBTSNICHT")
-	for _, f := range []struct {
-		host string
-		port int
-		ok   bool
-	}{{"127.0.0.1", 993, false}, {"169.254.169.254", 993, false}, {"0.0.0.0", 993, false}, {"::1", 993, false}, {"10.0.0.9", 993, true}, {"10.0.0.9", 6443, false}} {
-		k := Konto{IMAPHost: f.host, IMAPPort: f.port, SMTPHost: "10.0.0.9", SMTPPort: 465}
-		if err := p.a.zielErlaubt(context.Background(), k); (err == nil) != f.ok {
-			t.Errorf("%s:%d: %v", f.host, f.port, err)
+	nurEntfernte.Store(true)
+	defer nurEntfernte.Store(false)
+	// Geprüft wird beim Verbinden, auch für IPv4 in IPv6 und beim Senden.
+	for _, host := range []string{"127.0.0.1", "localhost", "::ffff:127.0.0.1", "0.0.0.0"} {
+		k := p.k
+		k.IMAPHost, k.SMTPHost = host, host
+		if c, err := verbinde(context.Background(), k, nil); err == nil {
+			c.Close()
+			t.Errorf("IMAP zu %s ging", host)
 		}
+		if err := versende(context.Background(), k, []byte("x"), []string{"a@example.org"}); err == nil || !strings.Contains(err.Error(), "gesperrt") {
+			t.Errorf("SMTP zu %s: %v", host, err)
+		}
+	}
+	for ip, gesperrt := range map[string]bool{"169.254.169.254": true, "::1": true, "224.0.0.1": true, "10.0.0.9": false, "142.250.1.1": false} {
+		if gesperrteIP(net.ParseIP(ip)) != gesperrt {
+			t.Errorf("%s falsch eingeordnet", ip)
+		}
+	}
+	if p.a.zielErlaubt(Konto{IMAPPort: 6443, SMTPPort: 465}) == nil || p.a.zielErlaubt(Konto{IMAPPort: 993, SMTPPort: 587}) != nil {
+		t.Error("Ports")
+	}
+}
+
+func TestZugangFolgtDerFreigabeliste(t *testing.T) {
+	p := stelleAuf(t)
+	p.a.sso = sso.NeuesSSO("Mailr", filepath.Join(t.TempDir(), "sso.json"), "GIBTSNICHT")
+	k := sso.SSOKonfig{Aktiv: true, Aussteller: "https://idp.example", ClientID: "mailr", Geheimnis: "x", Erlaubt: "ada"}
+	p.a.sso.TestKonfig(k)
+	const ada = "oidc:https://idp.example|1"
+	if p.a.besitzerGilt(ada) {
+		t.Error("gilt ohne Anmeldung")
+	}
+	p.a.besuch(ada)
+	if !p.a.besitzerGilt(ada) {
+		t.Error("gilt nach der Anmeldung nicht")
+	}
+	k.Erlaubt = "eva"
+	p.a.sso.TestKonfig(k)
+	if p.a.besitzerGilt(ada) {
+		t.Error("gilt trotz neuer Freigabeliste")
+	}
+	p.a.besuch(ada)
+	_, _ = p.a.sp.db.Exec("UPDATE besuche SET zeit=zeit-?", int(besuchFrist.Seconds())+1)
+	if p.a.besitzerGilt(ada) {
+		t.Error("gilt nach Ablauf der Frist")
 	}
 }
 

@@ -69,8 +69,9 @@ func (a *App) besitzerGilt(besitzer string) bool {
 		return false
 	}
 	var zuletzt int64
-	_ = a.sp.db.QueryRow("SELECT zeit FROM besuche WHERE besitzer=?", besitzer).Scan(&zuletzt)
-	return time.Since(time.Unix(zuletzt, 0)) < besuchFrist
+	var stand string
+	_ = a.sp.db.QueryRow("SELECT zeit, stand FROM besuche WHERE besitzer=?", besitzer).Scan(&zuletzt, &stand)
+	return stand == a.ssoStand() && time.Since(time.Unix(zuletzt, 0)) < besuchFrist
 }
 
 // Mails kommen weiter an, nur der KI-Zugang ruht bis zur nächsten Anmeldung.
@@ -78,8 +79,15 @@ const besuchFrist = 30 * 24 * time.Hour
 
 // besuch merkt sich, dass die Person angemeldet war, höchstens stündlich.
 func (a *App) besuch(besitzer string) {
-	jetzt := time.Now().Unix()
-	_, _ = a.sp.db.Exec("INSERT INTO besuche VALUES (?,?) ON CONFLICT (besitzer) DO UPDATE SET zeit=excluded.zeit WHERE excluded.zeit-zeit>3600", besitzer, jetzt)
+	_, _ = a.sp.db.Exec("INSERT INTO besuche VALUES (?,?,?) ON CONFLICT (besitzer) DO UPDATE SET zeit=excluded.zeit, stand=excluded.stand WHERE excluded.zeit-zeit>3600 OR excluded.stand<>stand",
+		besitzer, time.Now().Unix(), a.ssoStand())
+}
+
+// ssoStand ändert sich mit Anbieter, Client und Freigabeliste. KI-Zugänge ruhen
+// dann, bis sich die Person unter den neuen Regeln wieder angemeldet hat.
+func (a *App) ssoStand() string {
+	k := a.sso.Konfig()
+	return hashe(k.Aussteller + "\x00" + k.ClientID + "\x00" + k.Erlaubt)
 }
 
 // Treffer ist eine Zeile der Liste.
