@@ -26,6 +26,7 @@ const (
 	maxTeil     = 8 << 20 // so viel eines Text- oder HTML-Teils wird gelesen
 	maxTiefe    = 12
 	maxBildTeil = 5 << 20
+	maxBilder   = 20 << 20 // alle eingesetzten Bilder einer Mail zusammen, jede Wiederholung zählt
 )
 
 // Anhang beschreibt einen Teil einer Mail, der kein Text ist.
@@ -341,18 +342,28 @@ func saeubereHTML(s string, bild func(cid string) string) (sauber string, fremd 
 // htmlMitBildern bereitet das HTML einer Mail auf und setzt die mitgeschickten
 // Bilder ein.
 func htmlMitBildern(roh []byte, n Nachricht) (string, bool) {
+	fertig, rest := map[string]string{}, maxBilder
 	return saeubereHTML(n.HTML, func(cid string) string {
 		if c, err := url.PathUnescape(cid); err == nil {
 			cid = c
 		}
-		for _, a := range n.Anhaenge {
-			if a.Kennung == cid && strings.HasPrefix(a.Typ, "image/") && a.Groesse <= maxBildTeil {
-				if _, b, ok := holeAnhang(roh, a.Nr); ok {
-					return "data:" + a.Typ + ";base64," + base64.StdEncoding.EncodeToString(b)
+		d, bekannt := fertig[cid]
+		if !bekannt {
+			for _, a := range n.Anhaenge {
+				if a.Kennung == cid && strings.HasPrefix(a.Typ, "image/") && a.Groesse <= maxBildTeil {
+					if _, b, ok := holeAnhang(roh, a.Nr); ok {
+						d = "data:" + a.Typ + ";base64," + base64.StdEncoding.EncodeToString(b)
+						break
+					}
 				}
 			}
+			fertig[cid] = d
 		}
-		return ""
+		if len(d) > rest {
+			return ""
+		}
+		rest -= len(d)
+		return d
 	})
 }
 

@@ -1,3 +1,5 @@
 .env
 /mailr
 /daten/
+/programm/node_modules/
+/programm/fertig/

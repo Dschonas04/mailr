@@ -21,6 +21,65 @@ type App struct {
 	ki  *KI
 	sso *sso.SSO
 	v   Vorlagen
+	// lokal: läuft im Programm auf dem Schreibtisch, ohne Anmeldung.
+	lokal bool
+	// gueltig ersetzt in Tests die Prüfung in besitzerGilt.
+	gueltig func(besitzer string) bool
+}
+
+// kontoWeg läuft, wenn eine Person ihr Konto in Mailr verliert: ihre KI-Zugänge
+// enden sofort, Postfächer, Regeln und Entwürfe werden hier gelöscht.
+func (a *App) kontoWeg(_ context.Context, besitzer string) error {
+	if _, err := a.sp.db.Exec("DELETE FROM zugaenge WHERE besitzer=?", besitzer); err != nil {
+		return err
+	}
+	konten, err := a.sp.konten("besitzer=?", besitzer)
+	if err != nil {
+		return err
+	}
+	for _, k := range konten {
+		a.ab.Stoppe(k.ID)
+		if err := a.sp.loescheKonto(k.ID); err != nil {
+			return err
+		}
+	}
+	for _, t := range []string{"regeln", "entwuerfe"} {
+		if _, err := a.sp.db.Exec("DELETE FROM "+t+" WHERE besitzer=?", besitzer); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// besitzerGilt prüft, ob es die Person hinter einem KI-Zugang noch gibt. Beim
+// Anbieter lässt sich ohne Anmeldung nur fragen, ob es noch derselbe ist;
+// deshalb verfallen solche Zugänge, wenn sich die Person lange nicht anmeldet.
+func (a *App) besitzerGilt(besitzer string) bool {
+	if a.gueltig != nil {
+		return a.gueltig(besitzer)
+	}
+	if a.lokal || a.sso.Notaus() {
+		return besitzer == "lokal"
+	}
+	if name, ok := strings.CutPrefix(besitzer, "konto:"); ok {
+		_, da := a.sso.Konto(name)
+		return da
+	}
+	if !a.sso.An() || !strings.HasPrefix(besitzer, "oidc:"+a.sso.Konfig().Aussteller+"|") {
+		return false
+	}
+	var zuletzt int64
+	_ = a.sp.db.QueryRow("SELECT zeit FROM besuche WHERE besitzer=?", besitzer).Scan(&zuletzt)
+	return time.Since(time.Unix(zuletzt, 0)) < besuchFrist
+}
+
+// Mails kommen weiter an, nur der KI-Zugang ruht bis zur nächsten Anmeldung.
+const besuchFrist = 30 * 24 * time.Hour
+
+// besuch merkt sich, dass die Person angemeldet war, höchstens stündlich.
+func (a *App) besuch(besitzer string) {
+	jetzt := time.Now().Unix()
+	_, _ = a.sp.db.Exec("INSERT INTO besuche VALUES (?,?) ON CONFLICT (besitzer) DO UPDATE SET zeit=excluded.zeit WHERE excluded.zeit-zeit>3600", besitzer, jetzt)
 }
 
 // Treffer ist eine Zeile der Liste.

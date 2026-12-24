@@ -1,13 +1,17 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"mime"
+	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -27,7 +31,7 @@ type Vorlagen struct{ web.Vorlagen }
 type Daten struct {
 	App, Titel, Nav, Hinweis, Fehler string
 	Nutzer                           sso.SSONutzer
-	KI                               bool
+	KI, Lokal                        bool
 	Version                          string
 }
 
@@ -43,7 +47,7 @@ func (a *App) wege() http.Handler {
 	seite := func(name, titel string) func(http.ResponseWriter, *http.Request, string) {
 		return func(w http.ResponseWriter, r *http.Request, _ string) {
 			n, _ := a.sso.Wer(r)
-			a.v.Ausgeben(w, name, Daten{App: "Mailr", Titel: titel, Nav: name, Nutzer: n, KI: a.ki != nil, Version: version})
+			a.v.Ausgeben(w, name, Daten{App: "Mailr", Titel: titel, Nav: name, Nutzer: n, KI: a.ki != nil, Lokal: a.lokal, Version: version})
 		}
 	}
 	m.HandleFunc("GET /{$}", a.fuer(seite("post", "")))
@@ -97,6 +101,9 @@ func (a *App) fuer(h behandlung) http.HandlerFunc {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead && (!sso.GleicheHerkunft(r) || r.Header.Get("X-Mailr") != "1") {
 			web.AlsJSON(w, http.StatusForbidden, map[string]string{"fehler": "Anfrage von fremder Seite abgelehnt"})
 			return
+		}
+		if r.URL.Path == "/" {
+			a.besuch(besitzer)
 		}
 		h(w, r, besitzer)
 	}
@@ -190,7 +197,7 @@ func (a *App) lade(besitzer string, id uint32) (Mail, []byte, Nachricht, error) 
 }
 
 func (a *App) apiMail(w http.ResponseWriter, r *http.Request, b string) {
-	m, roh, n, err := a.lade(b, nummer(r, "id"))
+	m, _, n, err := a.lade(b, nummer(r, "id"))
 	if err != nil {
 		fehler(w, err)
 		return
@@ -212,7 +219,7 @@ func (a *App) apiMail(w http.ResponseWriter, r *http.Request, b string) {
 	}
 	fremd := false
 	if n.HTML != "" {
-		_, fremd = htmlMitBildern(roh, n)
+		_, fremd = saeubereHTML(n.HTML, func(string) string { return "" })
 	}
 	anhaenge := []Anhang{}
 	for _, x := range n.Anhaenge {
@@ -541,6 +548,34 @@ func (a *App) apiVorschlag(w http.ResponseWriter, r *http.Request, _ string) {
 	gib(w, obj{"konto": k, "hinweis": hinweis}, nil)
 }
 
+// zielErlaubt hält Postfächer von Diensten fern, die nur auf dem Server selbst
+// oder in seinem Netzabschnitt lauschen. Mailserver im eigenen LAN bleiben
+// möglich, dann aber nur auf den Ports für Mail.
+func (a *App) zielErlaubt(ctx context.Context, k Konto) error {
+	if a.lokal || a.sso.Notaus() {
+		return nil
+	}
+	for _, z := range []struct {
+		host  string
+		port  int
+		ports []int
+	}{{k.IMAPHost, k.IMAPPort, []int{143, 993}}, {k.SMTPHost, k.SMTPPort, []int{25, 465, 587, 2525}}} {
+		if !slices.Contains(z.ports, z.port) {
+			return fmt.Errorf("Port %d ist kein üblicher Port für Mail", z.port)
+		}
+		ips, err := net.DefaultResolver.LookupIPAddr(ctx, z.host)
+		if err != nil {
+			return fmt.Errorf("%s ist nicht bekannt", z.host)
+		}
+		for _, ip := range ips {
+			if ip.IP.IsLoopback() || ip.IP.IsUnspecified() || ip.IP.IsLinkLocalUnicast() || ip.IP.IsMulticast() {
+				return fmt.Errorf("%s zeigt auf eine gesperrte Adresse", z.host)
+			}
+		}
+	}
+	return nil
+}
+
 // apiKontoSpeichern speichert nur, was sich bei beiden Servern anmelden kann.
 func (a *App) apiKontoSpeichern(w http.ResponseWriter, r *http.Request, b string) {
 	var k Konto
@@ -560,8 +595,9 @@ func (a *App) apiKontoSpeichern(w http.ResponseWriter, r *http.Request, b string
 		}
 		if k.Kennwort == "" {
 			// Das gespeicherte Passwort geht nur an die Server, für die es eingegeben wurde.
-			if k.IMAPHost != alt.IMAPHost || k.SMTPHost != alt.SMTPHost || k.IMAPTLS != alt.IMAPTLS || k.SMTPTLS != alt.SMTPTLS {
-				fehler(w, errors.New("Für einen anderen Server das Passwort bitte neu eingeben"))
+			if k.IMAPHost != alt.IMAPHost || k.SMTPHost != alt.SMTPHost || k.IMAPPort != alt.IMAPPort || k.SMTPPort != alt.SMTPPort ||
+				k.IMAPTLS != alt.IMAPTLS || k.SMTPTLS != alt.SMTPTLS || k.Nutzer != alt.Nutzer {
+				fehler(w, errors.New("Für einen anderen Server oder Benutzernamen das Passwort bitte neu eingeben"))
 				return
 			}
 			k.Kennwort = alt.Kennwort
@@ -569,6 +605,10 @@ func (a *App) apiKontoSpeichern(w http.ResponseWriter, r *http.Request, b string
 	}
 	if k.Kennwort == "" {
 		fehler(w, errors.New("Das Passwort fehlt"))
+		return
+	}
+	if err := a.zielErlaubt(r.Context(), k); err != nil {
+		fehler(w, err)
 		return
 	}
 	c, err := verbinde(r.Context(), k, nil)

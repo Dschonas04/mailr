@@ -93,6 +93,17 @@ func TestSchwierigeMails(t *testing.T) {
 	}
 }
 
+// Ein Bild, tausendmal eingebunden, darf den Speicher nicht füllen.
+func TestVieleGleicheBilder(t *testing.T) {
+	bild := strings.Repeat("A", 1<<20)
+	roh := "Content-Type: multipart/related; boundary=g\r\n\r\n--g\r\nContent-Type: text/html\r\n\r\n" + strings.Repeat(`<img src="cid:b">`, 5000) +
+		"\r\n--g\r\nContent-Type: image/png\r\nContent-Id: <b>\r\n\r\n" + bild + "\r\n--g--\r\n"
+	s, _ := htmlMitBildern([]byte(roh), liesNachricht([]byte(roh)))
+	if len(s) > maxBilder+1<<20 || !strings.Contains(s, "data:image/png;base64,") {
+		t.Errorf("%d Bytes", len(s))
+	}
+}
+
 func TestVorschlag(t *testing.T) {
 	k, hinweis := vorschlag(t.Context(), "a@gmail.com")
 	if k.IMAPHost != "imap.gmail.com" || !strings.Contains(hinweis, "App-Passwort") {

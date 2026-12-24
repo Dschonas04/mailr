@@ -408,7 +408,7 @@ func (a *App) mcp(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	z, ok := a.sp.zugang(r)
-	if !ok {
+	if !ok || !a.besitzerGilt(z.besitzer) {
 		w.Header().Set("WWW-Authenticate", `Bearer realm="mailr"`)
 		http.Error(w, "Schlüssel fehlt oder ist ungültig", http.StatusUnauthorized)
 		return

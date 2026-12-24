@@ -459,6 +459,54 @@ func TestFremdePostfaecherBleibenFremd(t *testing.T) {
 	}
 }
 
+func TestGeloeschtesKontoVerliertAlles(t *testing.T) {
+	p := stelleAuf(t, beispiele()...)
+	log.SetOutput(io.Discard)
+	const eva = "konto:eva"
+	s, _ := p.a.sp.neuerZugang(eva, "Claude", true)
+	ruf := func() int {
+		r := httptest.NewRequest("POST", "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}`))
+		r.Header.Set("Authorization", "Bearer "+s)
+		w := httptest.NewRecorder()
+		p.a.mcp(w, r)
+		return w.Code
+	}
+	p.a.sso = sso.NeuesSSO("Mailr", filepath.Join(t.TempDir(), "sso.json"), "GIBTSNICHT")
+	if ruf() != 401 {
+		t.Error("Schlüssel gilt ohne Konto")
+	}
+	p.a.sso.TestKontoDazu(sso.Konto{Name: "eva", Hash: "x"})
+	if c := ruf(); c != 200 {
+		t.Errorf("Schlüssel mit Konto: %d", c)
+	}
+	if err := p.a.kontoWeg(context.Background(), eva); err != nil || ruf() != 401 {
+		t.Errorf("Schlüssel überlebt das Löschen: %v", err)
+	}
+	if err := p.a.kontoWeg(context.Background(), ich); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	_ = p.a.sp.db.QueryRow("SELECT (SELECT COUNT(*) FROM mails)+(SELECT COUNT(*) FROM konten)+(SELECT COUNT(*) FROM texte)").Scan(&n)
+	if n != 0 || p.a.sp.index.Stand().Mails != 0 {
+		t.Errorf("%d Reste", n)
+	}
+}
+
+func TestGesperrteZiele(t *testing.T) {
+	p := stelleAuf(t)
+	p.a.sso = sso.NeuesSSO("Mailr", filepath.Join(t.TempDir(), "sso.json"), "GIBTSNICHT")
+	for _, f := range []struct {
+		host string
+		port int
+		ok   bool
+	}{{"127.0.0.1", 993, false}, {"169.254.169.254", 993, false}, {"0.0.0.0", 993, false}, {"::1", 993, false}, {"10.0.0.9", 993, true}, {"10.0.0.9", 6443, false}} {
+		k := Konto{IMAPHost: f.host, IMAPPort: f.port, SMTPHost: "10.0.0.9", SMTPPort: 465}
+		if err := p.a.zielErlaubt(context.Background(), k); (err == nil) != f.ok {
+			t.Errorf("%s:%d: %v", f.host, f.port, err)
+		}
+	}
+}
+
 func TestSchutzDerSchnittstelle(t *testing.T) {
 	p := stelleAuf(t, beispiele()...)
 	senden := func(kopf map[string]string) int {
@@ -513,6 +561,23 @@ func TestOhneAnmeldungIstAllesZu(t *testing.T) {
 	}
 }
 
+func TestLokalNurMitToken(t *testing.T) {
+	log.SetOutput(io.Discard)
+	h := nurMitToken(strings.Repeat("a", 40), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) }))
+	for _, f := range []struct {
+		weg, token string
+		code       int
+	}{{"/", "", 403}, {"/api/ordner", "falsch", 403}, {"/healthz", "", 403}, {"/", strings.Repeat("a", 40), 204}, {"/mcp", "", 204}, {"/mcp/../api/ordner", "", 403}} {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.URL.Path = f.weg
+		r.Header.Set("X-Mailr-Lokal", f.token)
+		w := httptest.NewRecorder()
+		if h.ServeHTTP(w, r); w.Code != f.code {
+			t.Errorf("%s mit %q: %d statt %d", f.weg, f.token, w.Code, f.code)
+		}
+	}
+}
+
 func TestFalschesPasswort(t *testing.T) {
 	p := stelleAuf(t)
 	k := p.k
@@ -530,7 +595,11 @@ func TestMCP(t *testing.T) {
 		t.Fatal(err)
 	}
 	sortieren, _ := p.a.sp.neuerZugang(ich, "sortieren", true)
+	if s, _ := p.a.sp.neuerZugang("konto:weg", "ohne Konto", true); p.a.besitzerGilt("konto:weg") || s == "" {
+		t.Error("Zugang ohne Konto gilt")
+	}
 	leer, _ := p.a.sp.neuerZugang("konto:eva", "fremd", true)
+	p.a.gueltig = func(string) bool { return true } // hier geht es um die Trennung der Postfächer
 	var offen int
 	_ = p.a.sp.db.QueryRow("SELECT COUNT(*) FROM zugaenge WHERE hash LIKE '%mailr_%'").Scan(&offen)
 	if offen != 0 {

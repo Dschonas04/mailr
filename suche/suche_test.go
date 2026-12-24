@@ -110,6 +110,27 @@ func TestTippfehlerMitHinweis(t *testing.T) {
 	}
 }
 
+// Der Index ist für alle Postfächer derselbe. Wörter aus fremder Post dürfen
+// weder gefunden noch in einem Hinweis genannt werden.
+func TestHinweiseVerratenNichtsFremdes(t *testing.T) {
+	x := beispiel()
+	for _, s := range []string{"praktikm", "aktikum", "praktikum", "muellr"} {
+		q := Lies(s, jetzt)
+		q.Konten, q.Anzahl = map[uint32]bool{1: true}, 9
+		if e := x.Suche(q); e.Gesamt != 0 || len(e.Hinweise) != 0 {
+			t.Errorf("%s: %d Treffer, Hinweise %v", s, e.Gesamt, e.Hinweise)
+		}
+	}
+	// Steht das Wort nur in fremder Post, hilft die Suche trotzdem mit eigener.
+	x.Dazu(Dok{ID: 9, Attribut: Attribut{Konto: 1}, Text: "Praktikumsplatz"})
+	x.Dazu(Dok{ID: 10, Attribut: Attribut{Konto: 2}, Text: "platzhalter"})
+	q := Lies("platz", jetzt)
+	q.Konten, q.Anzahl = map[uint32]bool{1: true}, 9
+	if e := x.Suche(q); !slices.Equal(e.IDs, []uint32{9}) {
+		t.Errorf("%+v", e)
+	}
+}
+
 func TestReihenfolgeUndSeiten(t *testing.T) {
 	x := Neu()
 	for i := uint32(1); i <= 1000; i++ {

@@ -5,6 +5,7 @@
 package suche
 
 import (
+	"cmp"
 	"math"
 	"math/bits"
 	"slices"
@@ -440,8 +441,24 @@ func (x *Index) quellen(nrn []uint32, voll string) []quelle {
 	return aus
 }
 
+// sichtbar sagt, ob eines der Wörter in einer Mail steht, die ok zulässt.
+func (x *Index) sichtbar(nrn []uint32, ok func(uint32) bool) bool {
+	for _, nr := range nrn {
+		for r := x.listen[nr].lauf(alleFelder, false); !r.ende; r.weiter() {
+			if ok(r.dok) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (x *Index) nurSichtbar(nrn []uint32, ok func(uint32) bool) []uint32 {
+	return slices.DeleteFunc(slices.Clone(nrn), func(nr uint32) bool { return !x.sichtbar([]uint32{nr}, ok) })
+}
+
 // loese schlägt ein Wort im Wörterbuch nach.
-func (x *Index) loese(w Wort, e *Ergebnis, nicht bool) ast {
+func (x *Index) loese(w Wort, e *Ergebnis, nicht bool, ok func(uint32) bool) ast {
 	a := ast{feld: w.Feld}
 	for i, wort := range w.Worte {
 		var nrn []uint32
@@ -459,14 +476,18 @@ func (x *Index) loese(w Wort, e *Ergebnis, nicht bool) ast {
 		case Anfang:
 			passt = func(s string) bool { return strings.HasPrefix(s, wort) }
 			nrn = x.mitAnfang(wort)
-			// Nichts da: großzügiger suchen und es dazusagen.
-			if len(nrn) == 0 && len(w.Worte) == 1 && !nicht && len(wort) >= 3 {
-				if nrn = x.mitTeil(wort); len(nrn) > 0 {
+			// Nichts da: großzügiger suchen und es dazusagen. Dabei zählen nur
+			// Wörter aus Mails, die diese Suche sehen darf: der Index ist für alle
+			// Postfächer derselbe, ein Hinweis darf nichts aus fremden verraten.
+			if len(w.Worte) == 1 && !nicht && len(wort) >= 3 && !x.sichtbar(nrn, ok) {
+				if nrn = x.nurSichtbar(x.mitTeil(wort), ok); len(nrn) > 0 {
 					passt = func(s string) bool { return strings.Contains(s, wort) }
 					e.Hinweise = append(e.Hinweise, "„"+wort+"“ kommt nur innerhalb von Wörtern vor")
-				} else if nrn = x.aehnlich(wort); len(nrn) > 0 {
+				} else if nrn = x.nurSichtbar(x.aehnlich(wort), ok); len(nrn) > 0 {
 					passt = func(s string) bool { return abstand(wort, s, tippfehler(wort)) <= tippfehler(wort) }
-					beste := slices.MaxFunc(nrn, func(a, b uint32) int { return int(x.listen[a].anzahl) - int(x.listen[b].anzahl) })
+					beste := slices.MinFunc(nrn, func(a, b uint32) int {
+						return cmp.Or(abstand(wort, x.namen[a], maxWort)-abstand(wort, x.namen[b], maxWort), strings.Compare(x.namen[a], x.namen[b]))
+					})
 					e.Hinweise = append(e.Hinweise, "„"+wort+"“ kommt nicht vor, gesucht wurde nach Ähnlichem wie „"+x.namen[beste]+"“")
 				}
 			}
@@ -653,6 +674,12 @@ func (x *Index) Suche(q Anfrage) Ergebnis {
 		q.Seit = math.MinInt64
 	}
 	ok := x.filter(&q)
+	// Für die Hilfe bei Tippfehlern zählt nur, wem die Mails gehören, nicht der
+	// gerade gewählte Ordner oder Zeitraum.
+	darf := func(d uint32) bool {
+		e := &x.eintraege[d]
+		return e.marken&weg == 0 && (q.Konten == nil || q.Konten[e.konto])
+	}
 	type aufgeloest struct {
 		aeste  []ast
 		kosten int
@@ -664,7 +691,7 @@ func (x *Index) Suche(q Anfrage) Ergebnis {
 			if len(w.Worte) == 0 {
 				continue
 			}
-			t := x.loese(w, &e, k.Nicht)
+			t := x.loese(w, &e, k.Nicht, darf)
 			g.aeste, g.kosten = append(g.aeste, t), g.kosten+t.kosten
 		}
 		if len(g.aeste) == 0 {

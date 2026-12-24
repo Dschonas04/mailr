@@ -1,0 +1,16 @@
+{
+  "name": "mailr",
+  "productName": "Mailr",
+  "version": "0.1.0",
+  "description": "E-Mail mit schneller Suche",
+  "main": "haupt.js",
+  "author": "Dschonas04",
+  "license": "MIT",
+  "private": true,
+  "scripts": { "bauen": "node bauen.mjs" },
+  "devDependencies": {
+    "@electron/get": "^5.1.0",
+    "electron": "^44.9.3",
+    "resedit": "^2.0.0"
+  }
+}

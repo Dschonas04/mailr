@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self'">
+<title>Mailr einrichten</title>
+<style>
+:root { --bg: #f7f7f6; --flaeche: #fff; --text: #37352f; --muted: #86847f; --rand: #d3d3cf; --akzent: #191918; --auf: #fff; --rot: #c0392b; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1f1f1e; --flaeche: #2a2a28; --text: #e6e5e2; --muted: #9a9892; --rand: #4a4a46; --akzent: #e6e5e2; --auf: #1f1f1e; --rot: #f28b82; } }
+* { box-sizing: border-box; } [hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text); font: 14px/1.5 -apple-system, "Segoe UI", sans-serif; }
+form { width: min(460px, 92vw); padding: 24px 0; }
+h1 { font-size: 20px; margin: 12px 0 18px; } img { width: 44px; }
+.art { display: flex; gap: 10px; padding: 12px; margin-bottom: 8px; border: 1px solid var(--rand); border-radius: 8px; background: var(--flaeche); cursor: pointer; }
+.art:has(input:checked) { border-color: var(--akzent); box-shadow: 0 0 0 1px var(--akzent); }
+.art input { accent-color: var(--akzent); margin-top: 3px; } .art span { display: block; color: var(--muted); font-size: 13px; }
+label.feld { display: block; margin: 12px 0 3px; color: var(--muted); font-size: 13px; }
+input[type=text] { width: 100%; padding: 6px 9px; font: inherit; color: inherit; border: 1px solid var(--rand); border-radius: 6px; background: var(--flaeche); }
+button { margin-top: 18px; padding: 6px 16px; font: inherit; border: 1px solid var(--akzent); border-radius: 6px; background: var(--akzent); color: var(--auf); cursor: pointer; }
+.fehler { color: var(--rot); overflow-wrap: anywhere; } summary { margin-top: 12px; color: var(--muted); cursor: pointer; }
+</style>
+</head>
+<body>
+<form id="form">
+  <img src="zeichen.svg" alt="">
+  <h1>Wo soll deine Post liegen?</h1>
+  <p class="fehler" id="fehler" role="alert" hidden></p>
+  <label class="art"><input type="radio" name="modus" value="lokal" checked><div>Auf diesem Rechner<span>Ohne Server. Mails, Suche und Regeln laufen hier, solange Mailr offen ist.</span></div></label>
+  <label class="art"><input type="radio" name="modus" value="server"><div>Auf meinem Mailr-Server<span>Derselbe Stand im Browser, auf dem PC und auf dem Mac.</span></div></label>
+  <div id="server" hidden><label class="feld" for="adresse">Adresse</label><input type="text" id="adresse" placeholder="https://mailr.example:8460" spellcheck="false"></div>
+  <details id="lokal"><summary>Sprachmodell (freiwillig)</summary>
+    <label class="feld" for="kiAdresse">Adresse mit OpenAI-Schnittstelle. Mailinhalte gehen dorthin.</label><input type="text" id="kiAdresse" placeholder="http://127.0.0.1:11434/v1" spellcheck="false">
+    <label class="feld" for="kiModell">Modell</label><input type="text" id="kiModell" spellcheck="false"></details>
+  <button type="submit">Weiter</button>
+</form>
+<script src="einrichten.js"></script>
+</body>
+</html>
