@@ -489,6 +489,17 @@ func TestGeheimerTermin(t *testing.T) {
 			t.Errorf("nicht geheim: %+v", x)
 		}
 	}
+	for _, erst := range []int64{0, 5} { // beide Reihenfolgen, auf jedem Weg
+		uid := "weg" + zahl64(erst)
+		for _, rid := range []int64{erst, 5 - erst} {
+			if err := p.a.sp.speichereTermin(ich, &Termin{UID: uid, RID: rid, Geheim: rid == 0, Quelle: "import"}, false); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if r, err := p.a.sp.termineRoh(ich, "uid=? AND inhalt->>'geheim'=1", uid); err != nil || len(r) != 2 {
+			t.Errorf("%s: %v %+v", uid, err, r)
+		}
+	}
 	// Herunterladen und wieder einlesen verliert es nicht
 	k, err := liesICS(schreibICS("PUBLISH", []Termin{l[0].Termin}))
 	if err != nil || !k.Termine[0].Geheim {

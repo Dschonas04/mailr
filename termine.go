@@ -60,7 +60,20 @@ func (s *Speicher) termin(besitzer string, id uint32) (Termin, error) {
 	return l[0].Termin, nil
 }
 
+// speichereTermin ist der einzige Weg in die Tabelle. Hier gilt für alle: eine
+// Reihe und ihre Ausnahmen sind zusammen geheim.
 func (s *Speicher) speichereTermin(besitzer string, t *Termin, weg bool) error {
+	if t.RID != 0 && !t.Geheim {
+		err := s.db.QueryRow("SELECT EXISTS (SELECT 1 FROM termine WHERE besitzer=? AND uid=? AND rid=0 AND inhalt->>'geheim'=1)", besitzer, t.UID).Scan(&t.Geheim)
+		if err != nil {
+			return err
+		}
+	}
+	if t.RID == 0 && t.Geheim {
+		if _, err := s.db.Exec("UPDATE termine SET inhalt=json_set(inhalt,'$.geheim',json('true')) WHERE besitzer=? AND uid=? AND rid<>0", besitzer, t.UID); err != nil {
+			return err
+		}
+	}
 	inhalt, err := json.Marshal(t)
 	if err != nil {
 		return err
@@ -258,7 +271,6 @@ func (s *Speicher) uebernimmTermin(besitzer, methode string, t Termin, eigen map
 				return nil
 			}
 			weg = reihe[0].weg && !vonHand
-			neu.Geheim = neu.Geheim || reihe[0].Geheim
 		}
 	} else if alt == nil {
 		// Liegt zu derselben Kennung schon etwas von jemand anderem da, ist nicht zu
@@ -325,11 +337,6 @@ func (s *Speicher) uebernimmTermin(besitzer, methode string, t Termin, eigen map
 	if alt != nil && t.RID == 0 && t.Folge > alt.Folge {
 		// Eine neue Fassung der Reihe ersetzt frühere Ausnahmen
 		if _, err := s.db.Exec("DELETE FROM termine WHERE besitzer=? AND uid=? AND rid<>0 AND inhalt->>'quelle'='mail' AND inhalt->>'folge'<?", besitzer, t.UID, t.Folge); err != nil {
-			return err
-		}
-	}
-	if neu.Geheim && t.RID == 0 { // die Ausnahmen einer geheimen Reihe sind es auch
-		if _, err := s.db.Exec("UPDATE termine SET inhalt=json_set(inhalt,'$.geheim',json('true')) WHERE besitzer=? AND uid=? AND rid<>0", besitzer, t.UID); err != nil {
 			return err
 		}
 	}
