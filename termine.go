@@ -169,32 +169,39 @@ func (s *Speicher) uebernimm(besitzer string, konto uint32, n Nachricht, vonHand
 		return err
 	}
 	eigen, von := eigeneAdressen(konten), adresse(n.Von)
-	gezeigt := 0
+	alle := termineIn(n, maxJeMail)
+	if vonHand { // nur, was die Mail auch anzeigt
+		alle = termineIn(n, maxGezeigt)
+	}
+	for _, x := range alle {
+		if vonHand && x.Methode == "CANCEL" {
+			continue
+		}
+		t := x.Termin
+		t.Quelle, t.Konto, t.Von, t.Mail = "mail", konto, von, n.Kennung
+		if err := s.uebernimmTermin(besitzer, x.Methode, t, eigen, vonHand); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// termineIn sind die ersten hoechstens Termine einer Mail, in fester Reihenfolge.
+func termineIn(n Nachricht, hoechstens int) []MailTermin {
+	aus := []MailTermin{}
 	for _, roh := range n.Kalender {
 		kal, err := liesICS(roh)
 		if err != nil {
 			continue
 		}
-		if vonHand && kal.Methode == "CANCEL" {
-			continue
-		}
-		grenze := maxJeMail
-		if vonHand { // nur, was die Mail auch anzeigt
-			grenze = maxGezeigt
-		}
-		for _, t := range kal.Termine[:min(len(kal.Termine), grenze)] {
-			if vonHand {
-				if gezeigt++; gezeigt > maxGezeigt {
-					return nil
-				}
+		for _, t := range kal.Termine {
+			if len(aus) == hoechstens {
+				return aus
 			}
-			t.Quelle, t.Konto, t.Von, t.Mail = "mail", konto, von, n.Kennung
-			if err := s.uebernimmTermin(besitzer, kal.Methode, t, eigen, vonHand); err != nil {
-				return err
-			}
+			aus = append(aus, MailTermin{Termin: t, Methode: kal.Methode, Gleichzei: []string{}})
 		}
 	}
-	return nil
+	return aus
 }
 
 func (s *Speicher) uebernimmTermin(besitzer, methode string, t Termin, eigen map[string]bool, vonHand bool) error {
@@ -319,7 +326,7 @@ func (s *Speicher) uebernimmTermin(besitzer, methode string, t Termin, eigen map
 		}
 	}
 	for _, id := range weicht {
-		if _, err := s.db.Exec("UPDATE termine SET weg=1 WHERE id=?", id); err != nil {
+		if _, err := s.db.Exec("DELETE FROM termine WHERE id=? AND besitzer=?", id, besitzer); err != nil {
 			return err
 		}
 	}
@@ -368,45 +375,36 @@ type MailTermin struct {
 }
 
 func (a *App) termineDerMail(besitzer string, n Nachricht) ([]MailTermin, error) {
-	aus := []MailTermin{}
-	for _, roh := range n.Kalender {
-		kal, err := liesICS(roh)
+	aus := termineIn(n, maxGezeigt)
+	for i := range aus {
+		m := &aus[i]
+		beginn, uid := m.Beginn, m.UID
+		l, err := a.sp.termineRoh(besitzer, "uid=? AND rid=? AND weg=0", uid, m.RID)
 		if err != nil {
+			return nil, err
+		}
+		if len(l) > 0 {
+			k := l[0]
+			m.Veraltet = k.Folge > m.Folge || k.Abgesagt && m.Methode != "CANCEL"
+			m.Da, m.ID, m.Antwort, m.Einladung, m.Quelle, m.Abgesagt = true, k.ID, k.Antwort, k.Einladung, k.Quelle, k.Abgesagt
+			if m.Titel == "" {
+				m.Titel = k.Titel
+			}
+			if beginn == 0 {
+				m.Beginn, m.Ende, m.Ganztags = k.Beginn, k.Ende, k.Ganztags
+			}
+		}
+		if m.Ganztags || m.Abgesagt || m.Methode == "REPLY" || m.Methode == "CANCEL" || m.Ende-m.Beginn >= 7*86400 {
 			continue
 		}
-		for _, t := range kal.Termine {
-			if len(aus) == maxGezeigt {
-				return aus, nil
+		andere, err := a.sp.termineVon(besitzer, time.Unix(m.Beginn, 0), time.Unix(max(m.Ende, m.Beginn+1), 0))
+		if err != nil {
+			return nil, err
+		}
+		for _, x := range andere {
+			if x.UID != uid && !x.Ganztags && !x.Abgesagt && x.Antwort != "nein" && x.Ende > m.Beginn && len(m.Gleichzei) < 3 {
+				m.Gleichzei = append(m.Gleichzei, x.Titel)
 			}
-			m := MailTermin{Termin: t, Methode: kal.Methode, Gleichzei: []string{}}
-			l, err := a.sp.termineRoh(besitzer, "uid=? AND rid=? AND weg=0", t.UID, t.RID)
-			if err != nil {
-				return nil, err
-			}
-			if len(l) > 0 {
-				k := l[0]
-				m.Da, m.ID, m.Antwort, m.Einladung, m.Quelle = true, k.ID, k.Antwort, k.Einladung, k.Quelle
-				m.Veraltet = k.Folge > t.Folge || k.Abgesagt && kal.Methode != "CANCEL"
-				m.Abgesagt = k.Abgesagt
-				if m.Titel == "" {
-					m.Titel = k.Titel
-				}
-				if m.Beginn == 0 {
-					m.Beginn, m.Ende, m.Ganztags = k.Beginn, k.Ende, k.Ganztags
-				}
-			}
-			if !m.Ganztags && !m.Abgesagt && kal.Methode != "REPLY" && m.Ende-m.Beginn < 7*86400 {
-				andere, err := a.sp.termineVon(besitzer, time.Unix(m.Beginn, 0), time.Unix(max(m.Ende, m.Beginn+1), 0))
-				if err != nil {
-					return nil, err
-				}
-				for _, x := range andere {
-					if x.UID != t.UID && !x.Ganztags && !x.Abgesagt && x.Antwort != "nein" && x.Ende > m.Beginn && len(m.Gleichzei) < 3 {
-						m.Gleichzei = append(m.Gleichzei, x.Titel)
-					}
-				}
-			}
-			aus = append(aus, m)
 		}
 	}
 	return aus, nil

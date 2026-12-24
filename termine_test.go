@@ -249,7 +249,7 @@ func TestAusnahmenVonFremden(t *testing.T) {
 		}
 	}
 	p.kommt(icsMail(mira, "Fremd", "REQUEST", einladung("REQUEST", uid, 3, strings.ReplaceAll(ausnahme, "202702", "202705"))))
-	if s := titel(); strings.Count(s, "Umgeleitet") != 1 || strings.Count(s, "Meins") != 2 {
+	if s := titel(); strings.Contains(s, "Umgeleitet") || strings.Count(s, "Meins") != 2 {
 		t.Errorf("eigene Reihe geändert: %s", s)
 	}
 }
