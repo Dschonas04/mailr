@@ -706,6 +706,9 @@ func TestMCP(t *testing.T) {
 	if txt, ok := werkzeug(lesen, "absender_zaehlen", obj{"suche": "in:eingang"}); !ok || !strings.Contains(txt, `"adresse":"mira@example.com","name":"Mira Sommer","anzahl":2`) {
 		t.Errorf("Absender: %s", txt)
 	}
+	if txt, ok := werkzeug(lesen, "absender_zaehlen", obj{"suche": "in:eingang", "anzahl": -1}); !ok || !strings.Contains(txt, `"absender":[]`) {
+		t.Errorf("Absender mit negativer Anzahl: %v %s", ok, txt)
+	}
 	ziel := p.ordner("Reisen").ID
 	schiebe := obj{"ids": []uint32{m.ID}, "ordner_id": ziel}
 	if _, ok := werkzeug(lesen, "mails_verschieben", schiebe); ok {

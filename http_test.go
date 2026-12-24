@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -40,6 +41,13 @@ func TestSchnittstelleDerOberflaeche(t *testing.T) {
 	p.ruf("GET", "/api/suche?ordner="+zahlText(p.ordner("Hochschule").ID)+"&anzahl=50", nil, &f)
 	if f.Gesamt != 1 {
 		t.Errorf("Ordneransicht: %d", f.Gesamt)
+	}
+
+	// Zu große und negative Zahlen dürfen weder abstürzen noch auf eine andere Nummer umschlagen.
+	umschlag := strconv.FormatUint(1<<32+uint64(p.ordner("Hochschule").ID), 10)
+	f = Fund{}
+	if c := p.ruf("GET", "/api/suche?ab=-5&anzahl=9000000000000000000&ordner="+umschlag, nil, &f); c != 200 || f.Gesamt == 1 {
+		t.Errorf("Grenzwerte: %d, %d Mails", c, f.Gesamt)
 	}
 
 	var k []string

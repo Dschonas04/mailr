@@ -827,7 +827,7 @@ func (x *Index) auswahl(m menge, q *Anfrage, e *Ergebnis, a *arbeit) {
 		}
 		return 1
 	})
-	e.IDs = make([]uint32, 0, q.Anzahl)
+	e.IDs = make([]uint32, 0, max(0, len(haufen)-q.Ab))
 	for i := q.Ab; i < len(haufen); i++ {
 		e.IDs = append(e.IDs, haufen[i].dok)
 	}

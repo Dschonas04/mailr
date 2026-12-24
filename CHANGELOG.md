@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.1.3: 24.12.2026
+
+- KI-Zugang: `absender_zaehlen` mit negativer Anzahl brach die Verbindung ab
+- Zu große Nummern in Adressen werden abgewiesen, statt auf eine andere Nummer umzuschlagen
+
 ## 0.1.2: 24.12.2026
 
 Erste öffentliche Fassung.

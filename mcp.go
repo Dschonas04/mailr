@@ -274,7 +274,7 @@ var werkzeuge = []werkzeug{
 				}
 				return alle[i].Adresse < alle[j].Adresse
 			})
-			return obj{"mails": e.Gesamt, "gezaehlt": len(e.IDs), "absender": alle[:min(len(alle), p.Anzahl)]}, nil
+			return obj{"mails": e.Gesamt, "gezaehlt": len(e.IDs), "absender": alle[:min(len(alle), max(0, p.Anzahl))]}, nil
 		}},
 	{name: "mails_verschieben", sortieren: true, text: "Verschiebt Mails in einen Ordner desselben Kontos. Papierkorb und Spam sind als Ziel gesperrt.",
 		schema: feldListe([]string{"ids", "ordner_id"}, obj{"ids": idListe, "ordner_id": zahl("Nummer aus ordner_liste", 1, 1<<31-1)}),

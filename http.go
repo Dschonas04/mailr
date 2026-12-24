@@ -133,7 +133,15 @@ func rein(w http.ResponseWriter, r *http.Request, v any) bool {
 }
 
 func nummer(r *http.Request, name string) uint32 {
-	n, _ := strconv.ParseUint(r.PathValue(name), 10, 32)
+	return zahl32(r.PathValue(name))
+}
+
+// zahl32 liest eine Nummer; Unlesbares und zu Großes gibt 0, die es nie gibt.
+func zahl32(s string) uint32 {
+	n, err := strconv.ParseUint(s, 10, 32)
+	if err != nil {
+		return 0
+	}
 	return uint32(n)
 }
 
@@ -167,7 +175,7 @@ func (a *App) apiOrdner(w http.ResponseWriter, _ *http.Request, b string) {
 func (a *App) apiSuche(w http.ResponseWriter, r *http.Request, b string) {
 	q := r.URL.Query()
 	zahl := func(n string) int { z, _ := strconv.Atoi(q.Get(n)); return z }
-	f, err := a.suche(b, Suchwunsch{Zeile: q.Get("q"), Ordner: uint32(max(0, zahl("ordner"))), Ab: zahl("ab"), Anzahl: max(1, zahl("anzahl")), Relevanz: q.Get("sort") == "relevanz"})
+	f, err := a.suche(b, Suchwunsch{Zeile: q.Get("q"), Ordner: zahl32(q.Get("ordner")), Ab: zahl("ab"), Anzahl: max(1, zahl("anzahl")), Relevanz: q.Get("sort") == "relevanz"})
 	gib(w, f, err)
 }
 
@@ -457,8 +465,8 @@ func (a *App) apiSenden(w http.ResponseWriter, r *http.Request, b string) {
 	}
 	err := a.sende(r.Context(), b, brief)
 	if err == nil {
-		if id, _ := strconv.Atoi(r.FormValue("entwurf")); id > 0 {
-			if e := a.sp.loescheEntwurf(b, uint32(id)); e != nil {
+		if id := zahl32(r.FormValue("entwurf")); id > 0 {
+			if e := a.sp.loescheEntwurf(b, id); e != nil {
 				log.Printf("Entwurf entfernen: %v", e)
 			}
 		}
