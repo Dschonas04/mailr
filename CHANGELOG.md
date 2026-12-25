@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.2: 25.12.2026
+
+- Anmeldung: Verwalter aus der SSO-Einstellung (`verwalter` in sso.json) dürfen auch über SSO Konten und Anmeldung ändern (Baukasten 0.9.1)
+
 ## 0.3.1: 24.12.2026
 
 - Termine aus verschlüsselten Mails bleiben vertraulich: Antworten und Einladungen dazu gehen nur verschlüsselt hinaus, im Kalender-Abo und beim KI-Zugang steht nur „Beschäftigt“
