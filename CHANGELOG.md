@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.6: 26.12.2026
+
+- Anmeldung: SSO ist nur noch ein Angebot. Mit eigenem Konto zeigt die Anmeldeseite zuerst Benutzername und Passwort (dazu TOTP, falls eingerichtet), SSO als Knopf darunter (Baukasten 0.11.0)
+
 ## 0.3.5: 26.12.2026
 
 - Anmeldung: Bremse beim Code und alte Sitzungen nach Änderungen am zweiten Faktor (Baukasten 0.10.4)

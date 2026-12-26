@@ -83,7 +83,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	a := neueApp(ctx, sp, sso.NeuesSSO("Mailr", filepath.Join(pfad, "sso.json"), "MAILR_SSO_AUS"),
+	zugang := sso.NeuesSSO("Mailr", filepath.Join(pfad, "sso.json"), "MAILR_SSO_AUS")
+	// SSO ist hier ein Angebot: mit eigenem Konto zuerst Benutzername und Passwort.
+	zugang.MaskeZuerst = true
+	a := neueApp(ctx, sp, zugang,
 		neueKI(web.Umgebung("MAILR_KI_ADRESSE", ""), web.Umgebung("MAILR_KI_MODELL", ""), web.Umgebung("MAILR_KI_SCHLUESSEL", "")))
 	if *demo {
 		k, err := starteDemo(ctx, "lokal")
