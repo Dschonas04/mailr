@@ -1,5 +1,14 @@
 # Änderungen
 
+## Nächste Version
+
+- Postfach anlegen: zuerst nur Adresse, Passwort und Name. Weitere Absender, Signatur und Server stehen in zwei aufklappbaren Gruppen, zugeklappt steht daneben, was eingetragen ist
+- Einstellungen: ein Abschnitt zur Zeit statt einer langen Seite, auf dem Telefon mit Reitern
+- Kalender: der Dialog für Termine passt ganz ins Fenster, Notiz und Gäste sind aufklappbar
+- Labels und Meldungen ohne bunte Schrift und ohne Blasen: normaler Text, ein kleines Quadrat oder ein Strich zeigt den Zustand
+- Auf dem Telefon stehen Knöpfe in Listen in einer eigenen Zeile, Datum und Uhrzeit werden nicht mehr abgeschnitten
+- Aussehen nach dem Designsystem im Baukasten 0.14.0, auch im Einrichtungsfenster des Programms
+
 ## 0.3.7: 26.12.2026
 
 - Konten: geordnete Seite mit „Dein Konto“ (Passwort, zweiter Faktor), Tabelle aller Konten und „Neues Konto“ (Baukasten 0.12.0)

@@ -7,10 +7,10 @@
     {{if .KI}}<button type="button" class="symbolknopf" id="ki-suche" title="Frage in Suche übersetzen (Strg+Enter)" aria-label="Frage in Suche übersetzen"><svg class="symbol"><use href="/statisch/symbole.svg#sparkles"/></svg></button>{{end}}
   </form>
   <div class="werkzeile" id="filterzeile">
-    <button type="button" class="chip" data-filter="ist:ungelesen">Ungelesen</button>
-    <button type="button" class="chip" data-filter="ist:markiert">Stern</button>
-    <button type="button" class="chip" data-filter="hat:anhang">Anhang</button>
-    <button type="button" class="chip" id="sortierung" title="Reihenfolge der Treffer umschalten" hidden>Datum</button>
+    <button type="button" class="filterknopf" data-filter="ist:ungelesen">Ungelesen</button>
+    <button type="button" class="filterknopf" data-filter="ist:markiert">Stern</button>
+    <button type="button" class="filterknopf" data-filter="hat:anhang">Anhang</button>
+    <button type="button" class="filterknopf" id="sortierung" title="Reihenfolge der Treffer umschalten" hidden>Datum</button>
     <span class="muted klein" id="anzahl" role="status"></span>
   </div>
   <div class="werkzeile" id="auswahlzeile" hidden>
@@ -29,7 +29,7 @@
 <div class="spalten-kante" id="spaltenkante" title="Ziehen ändert die Breite"></div>
 <section class="lesen" id="lesen" aria-label="Gelesene Mail"></section>
 <div class="meldung" id="meldung" role="status" hidden></div>
-<dialog id="wahl"></dialog>
+<dialog class="dialog" id="wahl"></dialog>
 <form class="schreiben" id="schreiben" hidden aria-label="Mail schreiben">
   <div class="schreiben-kopf"><strong id="schreiben-titel">Neue Mail</strong>
     <button type="button" class="symbolknopf" id="schreiben-zu" title="Schließen, der Entwurf bleibt" aria-label="Schließen"><svg class="symbol"><use href="/statisch/symbole.svg#x"/></svg></button></div>
@@ -47,7 +47,7 @@
     <button type="button" class="symbolknopf" id="s-unterschreiben" aria-pressed="false" title="Unterschreiben (OpenPGP)" aria-label="Unterschreiben" hidden><svg class="symbol"><use href="/statisch/symbole.svg#shield-check"/></svg></button>
     <button type="button" class="symbolknopf" id="s-schloss" aria-pressed="false" title="Verschlüsseln (OpenPGP)" aria-label="Verschlüsseln" hidden><svg class="symbol"><use href="/statisch/symbole.svg#lock"/></svg></button>
     <span class="muted klein" id="s-stand"></span>
-    <button type="button" class="gefahr" id="s-weg">Verwerfen</button>
+    <button type="button" class="leise gefahr" id="s-weg">Verwerfen</button>
   </div>
 </form>
 {{end}}

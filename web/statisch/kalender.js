@@ -94,7 +94,7 @@
       teile.push(el("section", {}, el("h2", {}, d.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" }), f ? el("small", { class: "feier" }, f) : null),
         ...da.map((t) => el("button", { type: "button", class: "listenzeile " + klasse(t), onclick: () => zeige(t) }, el("time", {}, t.ganztags ? "ganztägig" : uhrzeit(t.beginn) + " bis " + uhrzeit(t.ende)), el("span", {}, t.titel || "(ohne Titel)"), el("span", { class: "muted" }, t.ort)))));
     }
-    return el("div", { class: "agenda" }, ...(teile.length ? teile : [el("p", { class: "muted" }, "In den nächsten 60 Tagen steht nichts an.")]));
+    return el("div", { class: "agenda" }, ...(teile.length ? teile : [el("div", { class: "leer" }, el("strong", {}, "Nichts geplant"), "In den nächsten 60 Tagen steht nichts an.")]));
   }
 
   async function zeichne(still) {
@@ -153,11 +153,11 @@
     const gaeste = t.gaeste || [];
     const fuss = [el("button", { type: "button", onclick: zu }, "Schließen")];
     const absagen = t.quelle === "selbst" && gaeste.length ? " Die Gäste bekommen eine Absage." : "";
-    if (t.regel && !t.rid) fuss.unshift(el("button", { type: "button", class: "gefahr", onclick: () => tun(() => api("termine/" + t.id + "?nur=" + t.beginn, undefined, "DELETE"), "Dieser Tag ist gestrichen") }, "Nur diesen Tag löschen"));
-    fuss.unshift(el("button", { type: "button", class: "gefahr", onclick: () => { if (confirm((t.regel ? "Die ganze Reihe löschen?" : "Termin löschen?") + absagen)) tun(() => api("termine/" + t.id, undefined, "DELETE"), "Termin gelöscht"); } }, t.regel ? "Reihe löschen" : "Löschen"));
+    if (t.regel && !t.rid) fuss.unshift(el("button", { type: "button", class: "leise gefahr", onclick: () => tun(() => api("termine/" + t.id + "?nur=" + t.beginn, undefined, "DELETE"), "Dieser Tag ist gestrichen") }, "Nur diesen Tag löschen"));
+    fuss.unshift(el("button", { type: "button", class: "leise gefahr", onclick: () => { if (confirm((t.regel ? "Die ganze Reihe löschen?" : "Termin löschen?") + absagen)) tun(() => api("termine/" + t.id, undefined, "DELETE"), "Termin gelöscht"); } }, t.regel ? "Reihe löschen" : "Löschen"));
     if (eigen) fuss.push(el("button", { type: "button", class: "primaer", onclick: () => { zu(); bearbeite(t); } }, "Bearbeiten"));
     d.replaceChildren(el("h2", {}, t.titel || "(ohne Titel)"), el("p", {}, zeitraum(t) + (t.regel ? ", wiederholt sich" : "")),
-      ...[t.abgesagt ? el("p", { class: "warnung" }, "Abgesagt") : null,
+      ...[t.abgesagt ? el("p", { class: "stoerung" }, "Abgesagt") : null,
         t.geheim ? el("p", { class: "muted" }, symbol("lock"), " Aus einer verschlüsselten Mail: Antworten gehen verschlüsselt, Abo und KI-Zugang sehen nur „Beschäftigt“.") : null,
         t.ort ? el("p", {}, symbol("map-pin"), " ", ...links(t.ort)) : null,
         t.notiz ? el("div", { class: "notiz" }, ...links(t.notiz)) : null,
@@ -165,14 +165,14 @@
         gaeste.length ? el("ul", { class: "gaeste" }, ...gaeste.map((g) => el("li", {}, g.name || g.adresse, el("span", { class: "muted" }, " " + (STAND[g.stand] || "noch offen"))))) : null,
         t.mailNr ? el("p", {}, el("a", { href: "/#mail/" + t.mailNr }, "Mail dazu öffnen")) : null,
         t.einladung && !t.abgesagt ? el("div", { class: "knoepfe" }, ...[["ja", "Zusagen"], ["vielleicht", "Vielleicht"], ["nein", "Absagen"]].map(([a, text]) =>
-          el("button", { type: "button", class: t.antwort === a ? "primaer" : "", title: "Schickt eine Antwort an " + t.organisator.adresse, onclick: () => tun(() => api("termine/" + t.id + "/antwort", { antwort: a }), "Antwort verschickt") }, text))) : null].filter(Boolean),
-      el("div", { class: "dialog-fuss" }, ...fuss));
+          el("button", { type: "button", "aria-pressed": String(t.antwort === a), title: "Schickt eine Antwort an " + t.organisator.adresse, onclick: () => tun(() => api("termine/" + t.id + "/antwort", { antwort: a }), "Antwort verschickt") }, text))) : null].filter(Boolean),
+      el("div", { class: "knopfgruppe" }, ...fuss));
     d.showModal();
   }
 
   const zeit = (h) => String(Math.floor(h)).padStart(2, "0") + ":" + String(Math.round(h % 1 * 60)).padStart(2, "0");
   function form(titel) {
-    $("t-form").reset(); $("t-fehler").hidden = true;
+    $("t-form").reset(); $("t-mehr").open = false; $("t-fehler").hidden = true;
     $("t-ueber").textContent = titel;
     for (const o of $("t-regel").querySelectorAll("[data-eigen]")) o.remove();
     $("t-einladen").hidden = !konten.length;
@@ -201,6 +201,7 @@
     if (t.regel && ![...$("t-regel").options].some((o) => o.value === t.regel)) $("t-regel").append(el("option", { value: t.regel, "data-eigen": "1" }, "wie bisher"));
     $("t-regel").value = t.regel || "";
     $("t-gaeste").value = (t.gaeste || []).map((g) => g.name ? '"' + g.name.replace(/["\\]/g, "") + '" <' + g.adresse + ">" : g.adresse).join(", ");
+    $("t-mehr").open = !!($("t-notiz").value || $("t-gaeste").value);
     const w = t.konto + " " + (t.absender || "");
     if ([...$("t-konto").options].some((o) => o.value === w)) $("t-konto").value = w;
     zeiten(); $("t-dialog").showModal();

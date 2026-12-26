@@ -56,7 +56,7 @@
       eintrag("#entwuerfe", "file-pen-line", "Entwürfe", entwuerfe, ort.art === "entwuerfe", 0)];
     for (const k of konten) {
       teile.push(el("div", { class: "konto-titel", title: k.adresse }, el("span", {}, k.name), k.stand.fehler ? symbol("circle-alert") : null));
-      if (k.stand.fehler) teile.push(el("div", { class: "konto-stand schlecht" }, k.stand.fehler));
+      if (k.stand.fehler) teile.push(el("div", { class: "konto-stand stoerung" }, k.stand.fehler));
       else if (k.stand.laeuft) teile.push(el("div", { class: "konto-stand" }, k.stand.text));
       for (const o of ordner.filter((x) => x.konto === k.id)) {
         if (o.rolle === "eingang" && konten.length === 1) continue;
@@ -167,7 +167,7 @@
   }
   function zeichneListe() {
     if (!mails.length) {
-      const leer = !konten.length ? ["Noch kein Postfach", el("p", {}, el("a", { class: "knopf primaer", href: "/einstellungen" }, "Postfach hinzufügen"))]
+      const leer = !konten.length ? ["Noch kein Postfach", el("p", {}, el("a", { class: "knopf", href: "/einstellungen" }, "Postfach hinzufügen"))]
         : [zeile().replace("in:eingang", "").trim() ? "Nichts gefunden" : ort.art === "eingaenge" ? "Alles erledigt" : "Hier ist nichts"];
       liste.replaceChildren(el("div", { class: "lesen-leer" }, ...leer));
     } else liste.replaceChildren(...mails.map(zeichneMail));
@@ -285,12 +285,12 @@
       for (const g of t.gaeste || []) zeilen.push(el("div", {}, (g.name || g.adresse) + ": " + (STAND[g.stand] || "keine Antwort")));
     } else {
       if (wer) zeilen.push(el("div", { class: "muted" }, "Von " + wer + (t.gaeste && t.gaeste.length > 1 ? ", " + t.gaeste.length + " Eingeladene" : "")));
-      if (t.gleichzeitig.length) zeilen.push(el("div", { class: "warnung" }, "Überschneidet sich mit: " + t.gleichzeitig.join(", ")));
-      if (t.abgesagt || t.methode === "CANCEL") zeilen.push(el("div", { class: "warnung" }, "Der Termin ist abgesagt."));
+      if (t.gleichzeitig.length) zeilen.push(el("div", { class: "stoerung" }, "Überschneidet sich mit: " + t.gleichzeitig.join(", ")));
+      if (t.abgesagt || t.methode === "CANCEL") zeilen.push(el("div", { class: "stoerung" }, "Der Termin ist abgesagt."));
       else if (t.veraltet) zeilen.push(el("div", { class: "muted" }, "Im Kalender steht schon eine neuere Fassung."));
       else if (!t.da) knoepfe.push(el("button", { type: "button", onclick: () => mach(() => api("mail/" + d.mail.id + "/termine", {}), "Im Kalender eingetragen") }, symbol("calendar"), "In den Kalender"));
       else if (t.einladung) for (const [a, text] of [["ja", "Zusagen"], ["vielleicht", "Vielleicht"], ["nein", "Absagen"]]) {
-        knoepfe.push(el("button", { type: "button", class: t.antwort === a ? "primaer" : "", "aria-pressed": String(t.antwort === a), title: "Schickt eine Antwort an " + t.organisator.adresse,
+        knoepfe.push(el("button", { type: "button", "aria-pressed": String(t.antwort === a), title: "Schickt eine Antwort an " + t.organisator.adresse,
           onclick: () => mach(() => api("termine/" + t.id + "/antwort", { antwort: a }), "Antwort an " + wer + " verschickt") }, text));
       }
       if (t.da) knoepfe.push(el("a", { class: "klein", href: "/kalender#monat/" + tagText(tag) }, "Im Kalender zeigen"));
@@ -445,7 +445,7 @@
       if (!v.length) { melde("Kein Vorschlag: alles kann bleiben, wo es ist"); return; }
       const d = $("wahl");
       const zeilen = v.map((x) => el("label", {}, el("input", { type: "checkbox", checked: true }), el("span", {}, x.betreff || "(ohne Betreff)", el("small", {}, x.von)), el("strong", {}, x.name)));
-      d.replaceChildren(el("h2", {}, "Vorschlag zum Sortieren"), el("div", { class: "vorschlaege" }, ...zeilen), el("div", { class: "dialog-fuss" },
+      d.replaceChildren(el("h2", {}, "Vorschlag zum Sortieren"), el("div", { class: "vorschlaege" }, ...zeilen), el("div", { class: "knopfgruppe" },
         el("button", { type: "button", onclick: () => d.close() }, "Abbrechen"),
         el("button", { type: "button", class: "primaer", onclick: () => {
           d.close();

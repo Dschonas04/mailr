@@ -1,104 +1,121 @@
 {{define "inhalt"}}
-<h1>Einstellungen</h1>
-<section id="konten">
-  <div class="leiste"><h2>Postfächer</h2><button type="button" id="konto-neu">Postfach hinzufügen</button></div>
-  <div id="kontenliste"></div>
+<nav class="reiter abschnitte" aria-label="Einstellungen"><a href="#konten">Postfächer</a><a href="#regeln">Regeln</a><a href="#kalender">Kalender</a><a href="#pgp">Verschlüsselung</a><a href="#extras">Extras</a><a href="#zugaenge">KI-Zugang</a>{{if not .Lokal}}<a href="/sso/konten">Anmeldung</a>{{end}}</nav>
+<section id="konten" class="abschnitt">
+  <div class="leiste"><h1>Postfächer</h1><button type="button" class="primaer" id="konto-neu">Postfach hinzufügen</button></div>
+  <div id="kontenliste" class="liste"></div>
   <form class="karte" id="kontoform" hidden>
     <h2 id="kontotitel">Postfach hinzufügen</h2>
-    <div class="feld-reihe">
-      <div><label for="k-adresse">E-Mail-Adresse</label><input id="k-adresse" name="adresse" type="email" required autocomplete="off"></div>
-      <div><label for="k-kennwort">Passwort</label><input id="k-kennwort" name="kennwort" type="password" autocomplete="new-password"></div>
-    </div>
+    <label for="k-adresse">E-Mail-Adresse</label><input id="k-adresse" name="adresse" type="email" required autocomplete="off" aria-describedby="k-adresse-hilfe">
+    <p class="feld-hilfe" id="k-adresse-hilfe">Die Server dazu sucht Mailr selbst.</p>
+    <label for="k-kennwort">Passwort</label><input id="k-kennwort" name="kennwort" type="password" autocomplete="new-password">
     <p class="hinweis" id="k-hinweis" hidden></p>
-    <div class="feld-reihe">
-      <div><label for="k-absender">Dein Name (sehen Empfänger)</label><input id="k-absender" name="absender" type="text"></div>
-      <div><label for="k-name">Bezeichnung in Mailr</label><input id="k-name" name="name" type="text"></div>
-    </div>
-    <label for="k-weitere">Weitere Absenderadressen (eine je Zeile, auch als „Name &lt;adresse&gt;“)</label><textarea id="k-weitere" name="weitere" rows="2" placeholder="shop@example.org" spellcheck="false"></textarea>
-    <p class="muted klein">Aliasse dieses Postfachs. Beim Schreiben lassen sie sich unter „Von“ wählen, Antworten gehen von der Adresse aus, an die geschrieben wurde. Der Mailserver muss die Adressen erlauben. Ein Postfach mit eigenem Passwort bitte extra hinzufügen.</p>
-    <label for="k-signatur">Signatur</label><textarea id="k-signatur" name="signatur" rows="3"></textarea>
-    <details id="k-server"><summary>Server</summary>
-      <div class="feld-reihe">
-        <div><label for="k-imap">IMAP-Server</label><input id="k-imap" name="imapHost" type="text"></div>
-        <div><label for="k-imapport">Port</label><input id="k-imapport" name="imapPort" type="number" min="1" max="65535"></div>
-        <div><label for="k-imaptls">Verschlüsselung</label><select id="k-imaptls" name="imapTls"><option value="tls">TLS</option><option value="starttls">STARTTLS</option><option value="ohne">keine</option></select></div>
-      </div>
-      <div class="feld-reihe">
-        <div><label for="k-smtp">SMTP-Server</label><input id="k-smtp" name="smtpHost" type="text"></div>
-        <div><label for="k-smtpport">Port</label><input id="k-smtpport" name="smtpPort" type="number" min="1" max="65535"></div>
-        <div><label for="k-smtptls">Verschlüsselung</label><select id="k-smtptls" name="smtpTls"><option value="tls">TLS</option><option value="starttls">STARTTLS</option><option value="ohne">keine</option></select></div>
-      </div>
-      <label for="k-nutzer">Benutzername</label><input id="k-nutzer" name="nutzer" type="text" autocomplete="off">
+    <label for="k-absender">Dein Name</label><input id="k-absender" name="absender" type="text" aria-describedby="k-absender-hilfe">
+    <p class="feld-hilfe" id="k-absender-hilfe">So steht er bei den Empfängern.</p>
+    <details class="gruppe" id="k-mehr"><summary>Absender und Signatur <span class="muted" id="k-mehr-kurz"></span></summary>
+      <label for="k-name">Bezeichnung in Mailr</label><input id="k-name" name="name" type="text" placeholder="z. B. Privat">
+      <label for="k-weitere">Weitere Absenderadressen</label><textarea id="k-weitere" name="weitere" rows="2" placeholder="shop@example.org" spellcheck="false" aria-describedby="k-weitere-hilfe"></textarea>
+      <p class="feld-hilfe" id="k-weitere-hilfe">Eine je Zeile, auch als „Name &lt;adresse&gt;“. Wählbar unter „Von“, Antworten gehen von der angeschriebenen Adresse aus. Der Mailserver muss sie erlauben. Hat eine Adresse ein eigenes Passwort, lege dafür ein eigenes Postfach an.</p>
+      <label for="k-signatur">Signatur</label><textarea id="k-signatur" name="signatur" rows="3"></textarea>
+    </details>
+    <details class="gruppe" id="k-server"><summary>Server <span class="muted" id="k-server-kurz"></span></summary>
+      <label for="k-nutzer">Benutzername</label><input id="k-nutzer" name="nutzer" type="text" autocomplete="off" aria-describedby="k-nutzer-hilfe">
+      <p class="feld-hilfe" id="k-nutzer-hilfe">Meist die E-Mail-Adresse.</p>
+      <fieldset><legend>Empfangen (IMAP)</legend>
+        <div class="serverzeile">
+          <div><label for="k-imap">Server</label><input id="k-imap" name="imapHost" type="text"></div>
+          <div><label for="k-imapport">Port</label><input id="k-imapport" name="imapPort" type="number" min="1" max="65535"></div>
+          <div><label for="k-imaptls">Verschlüsselung</label><select id="k-imaptls" name="imapTls"><option value="tls">TLS</option><option value="starttls">STARTTLS</option><option value="ohne">keine</option></select></div>
+        </div>
+      </fieldset>
+      <fieldset><legend>Senden (SMTP)</legend>
+        <div class="serverzeile">
+          <div><label for="k-smtp">Server</label><input id="k-smtp" name="smtpHost" type="text"></div>
+          <div><label for="k-smtpport">Port</label><input id="k-smtpport" name="smtpPort" type="number" min="1" max="65535"></div>
+          <div><label for="k-smtptls">Verschlüsselung</label><select id="k-smtptls" name="smtpTls"><option value="tls">TLS</option><option value="starttls">STARTTLS</option><option value="ohne">keine</option></select></div>
+        </div>
+      </fieldset>
     </details>
     <p class="fehler" id="k-fehler" role="alert" hidden></p>
-    <p><button type="submit" class="primaer">Prüfen und speichern</button> <button type="button" id="k-abbruch">Abbrechen</button></p>
+    <div class="knopfgruppe formfuss"><button type="submit" class="primaer">Prüfen und speichern</button><button type="button" class="leise" id="k-abbruch">Abbrechen</button></div>
   </form>
 </section>
-<section id="regeln">
-  <h2>Regeln</h2>
-  <p class="muted">Neue Mails im Eingang, auf die die Suche passt, werden einsortiert. Die Suche ist dieselbe wie oben in der Post, zum Beispiel <code>von:shop rechnung</code>.</p>
-  <div id="regelliste"></div>
+<section id="regeln" class="abschnitt">
+  <div class="leiste"><h1>Regeln</h1></div>
+  <p class="muted">Neue Mails im Eingang, auf die die Suche passt, werden einsortiert.</p>
+  <div id="regelliste" class="liste"></div>
   <form class="karte" id="regelform">
+    <h2>Neue Regel</h2>
+    <label for="r-suche">Suche</label><input id="r-suche" type="text" required placeholder="von:shop rechnung" aria-describedby="r-suche-hilfe">
+    <p class="feld-hilfe" id="r-suche-hilfe">Dieselbe Suche wie oben in der Post.</p>
     <div class="feld-reihe">
-      <div><label for="r-suche">Suche</label><input id="r-suche" type="text" required></div>
       <div><label for="r-ordner">In Ordner</label><select id="r-ordner"></select></div>
       <div><label for="r-name">Name</label><input id="r-name" type="text"></div>
     </div>
-    <p><label class="haken"><input type="checkbox" id="r-gelesen"> als gelesen markieren</label> <label class="haken"><input type="checkbox" id="r-stern"> Stern setzen</label></p>
-    <button type="submit">Regel anlegen</button>
+    <div class="hakenreihe"><label class="haken"><input type="checkbox" id="r-gelesen"> als gelesen markieren</label><label class="haken"><input type="checkbox" id="r-stern"> Stern setzen</label></div>
+    <div class="knopfgruppe formfuss"><button type="submit">Regel anlegen</button></div>
   </form>
 </section>
-<section id="kalender">
-  <h2>Kalender</h2>
+<section id="kalender" class="abschnitt">
+  <div class="leiste"><h1>Kalender</h1></div>
   <p class="muted">Termine aus Mails landen von selbst im Kalender, außer aus Spam. Einladungen gelten als offen, bis du antwortest.</p>
   <div class="karte">
-    <div class="feld-reihe"><div><label for="x-erinnern">Erinnern, solange Mailr offen ist</label><select id="x-erinnern"><option value="0">nie</option><option value="5">5 Minuten vorher</option><option value="10">10 Minuten vorher</option><option value="30">30 Minuten vorher</option><option value="60">1 Stunde vorher</option></select></div></div>
-    <p id="x-melden" hidden><button type="button" class="klein">Meldungen des Browsers erlauben</button> <span class="muted klein">Sonst erscheint die Erinnerung nur im Fenster von Mailr.</span></p>
-    <p><label class="knopf">Kalenderdatei einlesen (.ics)<input type="file" id="kal-datei" accept=".ics,text/calendar" hidden></label> <a class="knopf" href="/api/termine/kalender.ics" download>Alles herunterladen</a></p>
-    <p id="kal-stand" class="muted klein" role="status"></p>
-    {{if not .Lokal}}<h3>Auf dem Handy ansehen</h3>
-    <p class="muted">Eine geheime Adresse, die iPhone, Android und andere Kalender abonnieren können. Wer sie kennt, sieht alle Termine. Sie ruht, wenn du dich 30 Tage nicht in Mailr anmeldest.</p>
-    <p><button type="button" id="abo-neu">Adresse erstellen</button> <button type="button" class="gefahr" id="abo-weg" hidden>Abschalten</button></p>
-    <pre class="code" id="abo-adresse" hidden></pre>{{end}}
+    <h2>Erinnerung</h2>
+    <label for="x-erinnern">Erinnern, solange Mailr offen ist</label><select id="x-erinnern"><option value="0">nie</option><option value="5">5 Minuten vorher</option><option value="10">10 Minuten vorher</option><option value="30">30 Minuten vorher</option><option value="60">1 Stunde vorher</option></select>
+    <div id="x-melden" hidden><p class="feld-hilfe">Ohne Erlaubnis des Browsers erscheint die Erinnerung nur im Fenster von Mailr.</p><div class="knopfgruppe formfuss"><button type="button">Meldungen des Browsers erlauben</button></div></div>
   </div>
-</section>
-<section id="pgp">
-  <h2>Verschlüsselung (OpenPGP)</h2>
-  <p class="muted">Verschlüsselte Mails liest nur, wer den passenden Schlüssel hat, auch der Mailanbieter nicht. Beide Seiten brauchen OpenPGP, zum Beispiel Mailr, Thunderbird oder Proton. Absender, Empfänger und Zeit bleiben sichtbar.</p>
-  <div id="pgpliste"></div>
   <div class="karte">
-    <div class="feld-reihe"><div><label for="p-adresse">Eigener Schlüssel für</label><select id="p-adresse"></select></div></div>
-    <p><button type="button" id="p-neu">Schlüssel anlegen</button></p>
-    <details><summary>Vorhandenen Schlüssel einlesen</summary>
-      <label for="p-text">Schlüssel, öffentlich oder geheim</label><textarea id="p-text" rows="4" spellcheck="false" placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----"></textarea>
-      <p><label class="knopf klein">Aus Datei<input type="file" id="p-datei" accept=".asc,.gpg,.txt" hidden></label></p>
-      <label for="p-kennwort">Passwort des geheimen Schlüssels, falls er eines hat</label><input id="p-kennwort" type="password" autocomplete="off">
-      <p><button type="button" id="p-einlesen">Einlesen</button></p>
+    <h2>Kalenderdatei</h2>
+    <p class="muted">Termine als ICS-Datei übernehmen oder sichern.</p>
+    <div class="knopfgruppe"><label class="knopf">Datei einlesen<input type="file" id="kal-datei" accept=".ics,text/calendar" hidden></label><a class="knopf" href="/api/termine/kalender.ics" download>Alles herunterladen</a></div>
+    <p id="kal-stand" class="feld-hilfe" role="status"></p>
+  </div>
+  {{if not .Lokal}}<div class="karte">
+    <h2>Auf dem Handy ansehen</h2>
+    <p class="muted">Eine geheime Adresse, die iPhone, Android und andere Kalender abonnieren können. Wer sie kennt, sieht alle Termine. Sie ruht, wenn du dich 30 Tage nicht in Mailr anmeldest.</p>
+    <pre class="befehl" id="abo-adresse" hidden></pre>
+    <div class="knopfgruppe"><button type="button" id="abo-neu">Adresse erstellen</button><button type="button" class="leise gefahr" id="abo-weg" hidden>Abschalten</button></div>
+  </div>{{end}}
+</section>
+<section id="pgp" class="abschnitt">
+  <div class="leiste"><h1>Verschlüsselung (OpenPGP)</h1></div>
+  <p class="muted">Verschlüsselte Mails liest nur, wer den passenden Schlüssel hat, auch der Mailanbieter nicht. Beide Seiten brauchen OpenPGP, zum Beispiel Mailr, Thunderbird oder Proton. Absender, Empfänger und Zeit bleiben sichtbar.</p>
+  <div id="pgpliste" class="liste"></div>
+  <p id="p-stand" class="hinweis" role="status"></p>
+  <div class="karte">
+    <h2>Eigener Schlüssel</h2>
+    <label for="p-adresse">Adresse</label><div class="feld-knopf"><select id="p-adresse"></select><button type="button" id="p-neu">Schlüssel anlegen</button></div>
+    <p class="feld-hilfe">Geheime Schlüssel liegen verschlüsselt neben den Postfach-Passwörtern{{if not .Lokal}} auf dem Mailr-Server. Wer den Server verwaltet, kann sie benutzen{{end}}. Sichere sie: ohne Schlüssel bleiben verschlüsselte Mails für immer zu. Entwürfe speichert Mailr unverschlüsselt, die Suche findet Verschlüsseltes nur am Kopf.</p>
+    <details class="gruppe"><summary>Vorhandenen Schlüssel einlesen</summary>
+      <label for="p-text">Schlüssel, öffentlich oder geheim</label><textarea id="p-text" class="code" rows="4" spellcheck="false" placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----"></textarea>
+      <label for="p-kennwort">Passwort des geheimen Schlüssels</label><input id="p-kennwort" type="password" autocomplete="off">
+      <p class="feld-hilfe">Nur nötig, wenn er eines hat.</p>
+      <div class="knopfgruppe formfuss"><button type="button" id="p-einlesen">Einlesen</button><label class="knopf leise">Aus Datei<input type="file" id="p-datei" accept=".asc,.gpg,.txt" hidden></label></div>
     </details>
-    <p id="p-stand" class="muted klein" role="status"></p>
-    <p class="muted klein">Geheime Schlüssel liegen verschlüsselt neben den Postfach-Passwörtern{{if not .Lokal}} auf dem Mailr-Server. Wer den Server verwaltet, kann sie benutzen{{end}}. Sichere sie: ohne Schlüssel bleiben verschlüsselte Mails für immer zu. Entwürfe speichert Mailr unverschlüsselt, die Suche findet Verschlüsseltes nur am Kopf.</p>
   </div>
 </section>
-<dialog id="p-dialog"><form id="p-sichern"><h2>Geheimen Schlüssel sichern</h2><p class="muted">Die Datei ist mit diesem Passwort geschützt. Sie lässt sich auch in Thunderbird einlesen.</p>
-  <label for="p-neukennwort">Passwort, mindestens 12 Zeichen</label><input id="p-neukennwort" type="password" minlength="12" required autocomplete="new-password">
-  <div class="dialog-fuss"><button type="button" id="p-zu">Abbrechen</button><button type="submit" class="primaer">Herunterladen</button></div></form></dialog>
-<section id="extras">
-  <h2>Extras</h2>
+<dialog class="dialog" id="p-dialog"><form id="p-sichern"><h2>Geheimen Schlüssel sichern</h2><p class="muted">Die Datei ist mit diesem Passwort geschützt. Sie lässt sich auch in Thunderbird einlesen.</p>
+  <label for="p-neukennwort">Passwort</label><input id="p-neukennwort" type="password" minlength="12" required autocomplete="new-password">
+  <p class="feld-hilfe">Mindestens 12 Zeichen.</p>
+  <div class="knopfgruppe"><button type="button" id="p-zu">Abbrechen</button><button type="submit" class="primaer">Herunterladen</button></div></form></dialog>
+<section id="extras" class="abschnitt">
+  <div class="leiste"><h1>Extras</h1></div>
   <p class="muted">Gilt für diesen Browser.</p>
   <div class="karte">
-    <div class="feld-reihe"><div><label for="x-rueckruf">Senden rückgängig machen</label><select id="x-rueckruf"><option value="0">aus, sofort senden</option><option value="5">5 Sekunden lang</option><option value="8">8 Sekunden lang</option><option value="20">20 Sekunden lang</option></select></div></div>
-    <p><label class="haken"><input type="checkbox" id="x-konfetti"> Konfetti, wenn der Eingang leer geräumt ist</label></p>
+    <label for="x-rueckruf">Senden rückgängig machen</label><select id="x-rueckruf"><option value="0">aus, sofort senden</option><option value="5">5 Sekunden lang</option><option value="8">8 Sekunden lang</option><option value="20">20 Sekunden lang</option></select>
+    <p><label class="schalter"><input type="checkbox" role="switch" id="x-konfetti"> Konfetti, wenn der Eingang leer geräumt ist</label></p>
   </div>
 </section>
-<section id="zugaenge">
-  <h2>KI-Zugang (MCP)</h2>
+<section id="zugaenge" class="abschnitt">
+  <div class="leiste"><h1>KI-Zugang (MCP)</h1></div>
   <p class="muted">Damit kann ein Assistent wie Claude deine Mails durchsuchen, den Kalender lesen und auf Wunsch Mails sortieren. Senden und Löschen kann er nicht. Was er liest, geht an den Anbieter des Assistenten.</p>
-  <div id="zugangsliste"></div>
+  <div id="zugangsliste" class="liste"></div>
   <form class="karte" id="zugangform">
-    <div class="feld-reihe"><div><label for="z-name">Name</label><input id="z-name" type="text" placeholder="Claude auf dem PC"></div></div>
-    <p><label class="haken"><input type="checkbox" id="z-sortieren"> darf auch sortieren (verschieben, markieren, Regeln und Entwürfe anlegen)</label></p>
-    <button type="submit">Schlüssel erstellen</button>
-    <div id="z-neu" hidden><p>Der Schlüssel wird nur jetzt angezeigt. In Claude Code einrichten:</p><pre class="code" id="z-befehl"></pre><button type="button" id="z-kopieren">Kopieren</button></div>
+    <h2>Neuer Schlüssel</h2>
+    <label for="z-name">Name</label><input id="z-name" type="text" placeholder="Claude auf dem PC">
+    <div class="hakenreihe"><label class="haken"><input type="checkbox" id="z-sortieren" aria-describedby="z-hilfe"> darf auch sortieren</label></div>
+    <p class="feld-hilfe" id="z-hilfe">Verschieben, markieren, Regeln und Entwürfe anlegen.</p>
+    <div class="knopfgruppe formfuss"><button type="submit">Schlüssel erstellen</button></div>
+    <div id="z-neu" hidden><p>Der Schlüssel wird nur jetzt angezeigt. In Claude Code einrichten:</p><pre class="befehl" id="z-befehl"></pre><button type="button" id="z-kopieren">Kopieren</button></div>
   </form>
   <p class="muted klein">Sprachmodell für die Suche in ganzen Sätzen: {{if .KI}}eingerichtet{{else}}nicht eingerichtet (MAILR_KI_ADRESSE, MAILR_KI_MODELL){{end}}. Mailr {{.Version}}</p>
 </section>
