@@ -3,7 +3,7 @@ module mailr
 go 1.27.5
 
 require (
-	github.com/Dschonas04/baukasten v0.10.0
+	github.com/Dschonas04/baukasten v0.10.2
 	github.com/ProtonMail/go-crypto v1.5.2
 	github.com/emersion/go-imap/v2 v2.0.0-beta.10
 	github.com/emersion/go-message v0.18.2

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.4: 26.12.2026
+
+- Anmeldung: Nachbesserungen am zweiten Faktor aus der Sicherheitsprüfung (Baukasten 0.10.2)
+
 ## 0.3.3: 26.12.2026
 
 - Anmeldung: eigene Konten mit Argon2id und optionalem zweiten Faktor (TOTP, QR-Code unter Konten), SSO bleibt als zweiter Weg (Baukasten 0.10.0)
