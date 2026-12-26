@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.7: 26.12.2026
+
+- Konten: geordnete Seite mit „Dein Konto“ (Passwort, zweiter Faktor), Tabelle aller Konten und „Neues Konto“ (Baukasten 0.12.0)
+
 ## 0.3.6: 26.12.2026
 
 - Anmeldung: SSO ist nur noch ein Angebot. Mit eigenem Konto zeigt die Anmeldeseite zuerst Benutzername und Passwort (dazu TOTP, falls eingerichtet), SSO als Knopf darunter (Baukasten 0.11.0)
