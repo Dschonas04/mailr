@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.5: 26.12.2026
+
+- Anmeldung: Bremse beim Code und alte Sitzungen nach Änderungen am zweiten Faktor (Baukasten 0.10.4)
+
 ## 0.3.4: 26.12.2026
 
 - Anmeldung: Nachbesserungen am zweiten Faktor aus der Sicherheitsprüfung (Baukasten 0.10.2)
