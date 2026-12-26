@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.3: 26.12.2026
+
+- Anmeldung: eigene Konten mit Argon2id und optionalem zweiten Faktor (TOTP, QR-Code unter Konten), SSO bleibt als zweiter Weg (Baukasten 0.10.0)
+
 ## 0.3.2: 25.12.2026
 
 - Anmeldung: Verwalter aus der SSO-Einstellung (`verwalter` in sso.json) dürfen auch über SSO Konten und Anmeldung ändern (Baukasten 0.9.1)
