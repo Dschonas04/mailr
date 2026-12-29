@@ -11,9 +11,9 @@
     "bauen": "node bauen.mjs"
   },
   "devDependencies": {
-    "@electron/get": "^5.1.0",
-    "electron": "^44.9.3",
+    "@electron/get": "^5.1.1",
+    "electron": "^44.13.3",
     "playwright-core": "^1.66.1",
-    "resedit": "^2.0.0"
+    "resedit": "^2.0.3"
   }
 }

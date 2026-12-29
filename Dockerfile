@@ -6,7 +6,7 @@ COPY . .
 ARG VERSION=entwicklung
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o /mailr .
 
-FROM alpine:3.24
+FROM alpine:3.25
 RUN apk add --no-cache ca-certificates tzdata && adduser -D -u 10001 mailr \
  && mkdir -m 700 /daten && chown mailr /daten
 ENV TZ=Europe/Berlin MAILR_DATEN=/daten
