@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.4.1 (2026-12-30)
+
+- Abhängigkeiten und Basisbilder aktualisiert
+
 ## 0.4.0 (2026-12-26)
 
 - Postfach anlegen: zuerst nur Adresse, Passwort und Name. Weitere Absender, Signatur und Server stehen in zwei aufklappbaren Gruppen, zugeklappt steht daneben, was eingetragen ist
